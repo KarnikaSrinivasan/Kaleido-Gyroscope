@@ -7,6 +7,7 @@
   const moveCountEl = document.getElementById("moveCount");
   const angleDisplayEl = document.getElementById("angleDisplay");
   const stabilityDisplayEl = document.getElementById("stabilityDisplay");
+  const alignmentDisplayEl = document.getElementById("alignmentDisplay");
   const gemCountEl = document.getElementById("gemCount");
   const selectedRingLabel = document.getElementById("selectedRingLabel");
   const levelHintEl = document.getElementById("levelHint");
@@ -340,6 +341,18 @@
     angleDisplayEl.textContent = `${deg}°`;
     stabilityDisplayEl.textContent = `${stabilityPct}%`;
     stabilityDisplayEl.style.color = stabilityPct >= 75 ? "#38e59b" : stabilityPct >= 45 ? "#ffd166" : "#ff4d6d";
+
+    // Symmetry axis alignment status & direction
+    const rot = ringStates[selectedRing].rotation;
+    if (rot === 0) {
+      alignmentDisplayEl.textContent = "Aligned ✓";
+      alignmentDisplayEl.style.color = "#38e59b";
+    } else {
+      const dirHint = rot <= lvl.sectors / 2 ? "⟲ Left" : "Right ⟳";
+      alignmentDisplayEl.textContent = `Off (${dirHint})`;
+      alignmentDisplayEl.style.color = "#ffd166";
+    }
+
     moveCountEl.textContent = `${moves} / ${lvl.maxMoves}`;
     gemCountEl.textContent = `${litTargets.size} / ${lvl.targets.length}`;
     selectedRingLabel.textContent = `Ring ${selectedRing + 1}`;
@@ -726,6 +739,33 @@
       }
       drawElement(draggingShard.x, draggingShard.y, 0, draggingShard.el, true);
     }
+
+    // Draw Rose Window Fixed Symmetry Axes & Active Ring Symmetry Axis
+    ctx.save();
+    // Fixed rose-window vertical & horizontal symmetry axes
+    ctx.strokeStyle = "rgba(255, 209, 102, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - maxR - 26);
+    ctx.lineTo(cx, cy + maxR + 26);
+    ctx.moveTo(cx - maxR - 26, cy);
+    ctx.lineTo(cx + maxR + 26, cy);
+    ctx.stroke();
+
+    // Active ring's symmetry axis (glows green when aligned, magenta when misaligned)
+    const isAxisAligned = ringStates[selectedRing].rotation === 0;
+    const axisAngle = ringStates[selectedRing].visualAngle - Math.PI / 2;
+    const ax1 = polarToXY(cx, cy, maxR + 14, axisAngle);
+    const ax2 = polarToXY(cx, cy, maxR + 14, axisAngle + Math.PI);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = isAxisAligned ? "rgba(56, 229, 155, 0.65)" : "rgba(255, 92, 225, 0.65)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ax1.x, ax1.y);
+    ctx.lineTo(ax2.x, ax2.y);
+    ctx.stroke();
+    ctx.restore();
 
     // Draw Core Symmetry-Shard Gyroscope
     const activeGyroAngle = ringStates[selectedRing].visualAngle;
