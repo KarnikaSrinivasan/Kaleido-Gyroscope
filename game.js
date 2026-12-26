@@ -426,7 +426,9 @@
     const { stabilityPct } = computePlatformStability();
     const tutorialDone =
       currentLevelIdx !== 0 || (tutorialProgress.shardInteracted && tutorialProgress.ringRotated);
-    if (litTargets.size === lvl.targets.length && stabilityPct >= 75 && tutorialDone) {
+    const symmetryAligned =
+      currentLevelIdx !== 1 || ringStates.every((rs) => rs.rotation === 0);
+    if (litTargets.size === lvl.targets.length && stabilityPct >= 75 && tutorialDone && symmetryAligned) {
       completedLevels.add(currentLevelIdx);
       if (currentLevelIdx + 1 < LEVELS.length) {
         unlockedLevels.add(currentLevelIdx + 1);
