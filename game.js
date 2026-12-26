@@ -257,6 +257,7 @@
   let isTutorialMode = false;
   let tutorialTasks = { ringRotated: false, shardRotated: false };
   let coachStepIdx = -1; // 0..5 during walkthrough, -1 when done
+  let ringPracticeStep = -1; // 0 = select Ring 1, 1 = select Ring 2, 2 = select Ring 3, -1 = done
 
   const COACH_STEPS = [
     {
@@ -293,20 +294,45 @@
 
   function updateCoachmark() {
     document.querySelectorAll(".hud-highlight").forEach((el) => el.classList.remove("hud-highlight"));
-    if (!isTutorialMode || coachStepIdx < 0 || coachStepIdx >= COACH_STEPS.length) {
+    if (!isTutorialMode) {
       tutorialCoachmark.classList.add("hidden");
       return;
     }
+    if (ringPracticeStep >= 0 && ringPracticeStep < 3) {
+      coachStepLabel.textContent = `Ring Practice ${ringPracticeStep + 1} / 3`;
+      coachTitle.textContent = `Select Ring ${ringPracticeStep + 1}`;
+      coachBody.textContent = `Click Ring ${ringPracticeStep + 1} on the gyroscope or press key ${ringPracticeStep + 1} to continue.`;
+      coachNextBtn.style.display = "none";
+      tutorialCoachmark.classList.remove("hidden");
+      return;
+    }
+    if (coachStepIdx < 0 || coachStepIdx >= COACH_STEPS.length) {
+      tutorialCoachmark.classList.add("hidden");
+      return;
+    }
+    coachNextBtn.style.display = "inline-block";
     const step = COACH_STEPS[coachStepIdx];
     coachStepLabel.textContent = `${coachStepIdx + 1} / ${COACH_STEPS.length}`;
     coachTitle.textContent = step.title;
     coachBody.textContent = step.body;
-    coachNextBtn.textContent = coachStepIdx === COACH_STEPS.length - 1 ? "Start Tasks" : "Next";
+    coachNextBtn.textContent = coachStepIdx === COACH_STEPS.length - 1 ? "Practice Rings" : "Next";
     if (step.hudEl) {
       const targetEl = step.hudEl();
       if (targetEl) targetEl.classList.add("hud-highlight");
     }
     tutorialCoachmark.classList.remove("hidden");
+  }
+
+  function checkRingPractice(ringIdx) {
+    if (!isTutorialMode || ringPracticeStep < 0) return;
+    if (ringIdx === ringPracticeStep) {
+      playTone(520, 0.08, "sine", 0.07);
+      ringPracticeStep += 1;
+      if (ringPracticeStep >= 3) {
+        ringPracticeStep = -1;
+      }
+      updateCoachmark();
+    }
   }
 
   const TUTORIAL_LEVEL = {
@@ -320,6 +346,7 @@
     rings: [
       { initialRotation: 0, elements: { 0: { type: "block" } } },
       { initialRotation: 1, elements: { 0: { type: "mirrorCCW" }, 1: { type: "mirrorCW" } } },
+      { initialRotation: 0, elements: {} },
     ],
   };
 
@@ -383,6 +410,7 @@
     draggingNode = null;
     tutorialTasks = { ringRotated: false, shardRotated: false };
     coachStepIdx = 0;
+    ringPracticeStep = -1;
     joltTimerMs = 0;
     joltWarnActive = false;
     joltTiltOffset = 0;
@@ -400,6 +428,7 @@
   function loadLevel(idx) {
     isTutorialMode = false;
     coachStepIdx = -1;
+    ringPracticeStep = -1;
     updateCoachmark();
     currentLevelIdx = idx;
     const lvl = LEVELS[idx];
@@ -1486,6 +1515,7 @@
           rotateRing(hit.ringIdx, 1);
         } else {
           selectedRing = hit.ringIdx;
+          checkRingPractice(hit.ringIdx);
           updateHUD();
         }
       }
@@ -1548,6 +1578,7 @@
       const idx = Number(e.key) - 1;
       if (idx < lvl.rings.length) {
         selectedRing = idx;
+        checkRingPractice(idx);
         updateHUD();
       }
     } else if (e.key === "r" || e.key === "R") {
@@ -1631,6 +1662,7 @@
       coachStepIdx += 1;
     } else {
       coachStepIdx = -1;
+      ringPracticeStep = 0;
     }
     updateCoachmark();
   });
