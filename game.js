@@ -39,6 +39,7 @@
   const levelSelectCards = Array.from(document.querySelectorAll(".level-select-card"));
   const rotCCWBtn = document.getElementById("rotCCWBtn");
   const rotCWBtn = document.getElementById("rotCWBtn");
+  const rotShardBtn = document.getElementById("rotShardBtn");
   const levelBtns = Array.from(document.querySelectorAll(".level-btn"));
 
   const COLORS = {
@@ -222,11 +223,13 @@
   let currentLevelIdx = 0;
   let moves = 0;
   let selectedRing = 0;
-  let ringStates = []; // { rotation: int, visualAngle: float }
+  let ringStates = []; // { rotation: int, visualAngle: float, elements: {} }
   let completedLevels = new Set();
   let beams = []; // Computed ray segments for rendering
   let litTargets = new Set();
   let pulseTime = 0;
+  let selectedShard = null; // { ringIdx, localSector }
+  let draggingShard = null; // { ringIdx, localSector, el, x, y, hoverRing, hoverLocalSector }
 
   function mod(n, m) {
     return ((n % m) + m) % m;
@@ -237,9 +240,12 @@
     const lvl = LEVELS[idx];
     moves = 0;
     selectedRing = 0;
+    selectedShard = null;
+    draggingShard = null;
     ringStates = lvl.rings.map((r) => ({
       rotation: r.initialRotation,
       visualAngle: (r.initialRotation * Math.PI * 2) / lvl.sectors,
+      elements: JSON.parse(JSON.stringify(r.elements)),
     }));
 
     levelHintEl.textContent = lvl.hint;
@@ -308,7 +314,7 @@
     const lvl = LEVELS[currentLevelIdx];
     const rot = ringStates[ringIdx].rotation;
     const localSector = mod(worldSector - rot, lvl.sectors);
-    return lvl.rings[ringIdx].elements[localSector] || null;
+    return ringStates[ringIdx].elements[localSector] || null;
   }
 
   function recomputeRays() {
@@ -590,14 +596,39 @@
       }
 
       // Draw ring elements
-      Object.entries(ring.elements).forEach(([localSecStr, el]) => {
+      Object.entries(ringStates[rIdx].elements).forEach(([localSecStr, el]) => {
         const localSec = Number(localSecStr);
+        if (draggingShard && draggingShard.ringIdx === rIdx && draggingShard.localSector === localSec) {
+          return; // Rendered at pointer while dragging
+        }
         const a = sectorAngle(localSec, lvl.sectors) + rotAngle;
         const pos = polarToXY(cx, cy, mid, a);
-        drawElement(pos.x, pos.y, a, el);
+        const isShardSelected =
+          selectedShard && selectedShard.ringIdx === rIdx && selectedShard.localSector === localSec;
+        drawElement(pos.x, pos.y, a, el, isShardSelected);
       });
       ctx.restore();
     });
+
+    // Draw Dragging Shard Ghost & Target Slot Highlight
+    if (draggingShard) {
+      if (draggingShard.hoverRing !== null && draggingShard.hoverLocalSector !== null) {
+        const hr = draggingShard.hoverRing;
+        const hs = draggingShard.hoverLocalSector;
+        const ha = sectorAngle(hs, lvl.sectors) + ringStates[hr].visualAngle;
+        const hp = polarToXY(cx, cy, radii[hr].mid, ha);
+        const occupied = Boolean(ringStates[hr].elements[hs]);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 18, 0, Math.PI * 2);
+        ctx.strokeStyle = occupied ? "#ff5ce1" : "#4ef2ff";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawElement(draggingShard.x, draggingShard.y, 0, draggingShard.el, true);
+    }
 
     // Draw Core Symmetry-Shard Gyroscope
     const activeGyroAngle = ringStates[selectedRing].visualAngle;
@@ -768,10 +799,22 @@
     requestAnimationFrame(draw);
   }
 
-  function drawElement(x, y, angle, el) {
+  function drawElement(x, y, angle, el, isSelected = false) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
+
+    if (isSelected) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.strokeStyle = "#ffd166";
+      ctx.shadowColor = "#ffd166";
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (el.type === "block") {
       ctx.fillStyle = "#5c4a2e";
@@ -819,29 +862,123 @@
     ctx.restore();
   }
 
-  // --- Input Handling ---
-  canvas.addEventListener("click", (e) => {
-    if (gameState !== "gameplay") return;
+  // --- Input Handling (Ring Clicks + Shard Drag/Reposition/Rotate) ---
+  function getCanvasCoords(e) {
     const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const mx = (e.clientX - rect.left) * scaleX;
-    const my = (e.clientY - rect.top) * scaleY;
+    return {
+      mx: (e.clientX - rect.left) * (canvas.width / rect.width),
+      my: (e.clientY - rect.top) * (canvas.height / rect.height),
+    };
+  }
 
+  function hitTestRingSector(mx, my) {
     const lvl = LEVELS[currentLevelIdx];
     const { cx, cy, radii } = getRingRadii(lvl);
     const dist = Math.hypot(mx - cx, my - cy);
-
     for (let i = 0; i < radii.length; i++) {
       if (dist >= radii[i].inner && dist <= radii[i].outer) {
-        if (selectedRing === i) {
-          // Clicking already-selected ring rotates it clockwise
-          rotateRing(i, 1);
+        const rawAngle = Math.atan2(my - cy, mx - cx) + Math.PI / 2 - ringStates[i].visualAngle;
+        const normAngle = mod(rawAngle, Math.PI * 2);
+        const localSector = mod(Math.round((normAngle / (Math.PI * 2)) * lvl.sectors), lvl.sectors);
+        return { ringIdx: i, localSector };
+      }
+    }
+    return null;
+  }
+
+  function rotateSelectedShard() {
+    if (gameState !== "gameplay" || !selectedShard) return;
+    const el = ringStates[selectedShard.ringIdx].elements[selectedShard.localSector];
+    if (!el) return;
+    if (el.type === "mirrorCW") el.type = "mirrorCCW";
+    else if (el.type === "mirrorCCW") el.type = "mirrorCW";
+    else return;
+
+    playRotateSound(1);
+    recomputeRays();
+    updateHUD();
+    checkWinOrGameOver();
+  }
+
+  let pointerDownPos = null;
+
+  canvas.addEventListener("mousedown", (e) => {
+    if (gameState !== "gameplay") return;
+    const { mx, my } = getCanvasCoords(e);
+    pointerDownPos = { mx, my };
+    const hit = hitTestRingSector(mx, my);
+    if (!hit) return;
+
+    const el = ringStates[hit.ringIdx].elements[hit.localSector];
+    if (el) {
+      selectedShard = { ringIdx: hit.ringIdx, localSector: hit.localSector };
+      draggingShard = {
+        ringIdx: hit.ringIdx,
+        localSector: hit.localSector,
+        el,
+        x: mx,
+        y: my,
+        hoverRing: hit.ringIdx,
+        hoverLocalSector: hit.localSector,
+      };
+    }
+  });
+
+  canvas.addEventListener("mousemove", (e) => {
+    if (!draggingShard) return;
+    const { mx, my } = getCanvasCoords(e);
+    draggingShard.x = mx;
+    draggingShard.y = my;
+    const hit = hitTestRingSector(mx, my);
+    if (hit) {
+      draggingShard.hoverRing = hit.ringIdx;
+      draggingShard.hoverLocalSector = hit.localSector;
+    } else {
+      draggingShard.hoverRing = null;
+      draggingShard.hoverLocalSector = null;
+    }
+  });
+
+  canvas.addEventListener("mouseup", (e) => {
+    if (gameState !== "gameplay") {
+      draggingShard = null;
+      return;
+    }
+    const { mx, my } = getCanvasCoords(e);
+    const movedDist = pointerDownPos ? Math.hypot(mx - pointerDownPos.mx, my - pointerDownPos.my) : 0;
+
+    if (draggingShard) {
+      const hr = draggingShard.hoverRing;
+      const hs = draggingShard.hoverLocalSector;
+      if (
+        movedDist > 10 &&
+        hr !== null &&
+        hs !== null &&
+        (hr !== draggingShard.ringIdx || hs !== draggingShard.localSector) &&
+        !ringStates[hr].elements[hs]
+      ) {
+        delete ringStates[draggingShard.ringIdx].elements[draggingShard.localSector];
+        ringStates[hr].elements[hs] = draggingShard.el;
+        selectedShard = { ringIdx: hr, localSector: hs };
+        selectedRing = hr;
+        playTone(440, 0.07, "sine", 0.07);
+        recomputeRays();
+        updateHUD();
+        checkWinOrGameOver();
+      }
+      draggingShard = null;
+      return;
+    }
+
+    if (movedDist <= 10) {
+      const hit = hitTestRingSector(mx, my);
+      if (hit) {
+        if (selectedRing === hit.ringIdx) {
+          rotateRing(hit.ringIdx, 1);
         } else {
-          selectedRing = i;
+          selectedRing = hit.ringIdx;
           updateHUD();
         }
-        return;
       }
     }
   });
@@ -879,6 +1016,8 @@
         selectedRing = idx;
         updateHUD();
       }
+    } else if (e.key === "e" || e.key === "E") {
+      rotateSelectedShard();
     } else if (e.key === "r" || e.key === "R") {
       loadLevel(currentLevelIdx);
     }
@@ -886,6 +1025,7 @@
 
   rotCCWBtn.addEventListener("click", () => rotateRing(selectedRing, -1));
   rotCWBtn.addEventListener("click", () => rotateRing(selectedRing, 1));
+  rotShardBtn.addEventListener("click", rotateSelectedShard);
   resetBtn.addEventListener("click", () => {
     loadLevel(currentLevelIdx);
     setState("gameplay");
