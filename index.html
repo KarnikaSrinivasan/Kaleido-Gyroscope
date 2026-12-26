@@ -30,6 +30,7 @@
           <span id="gemCount" class="stat-value">0 / 0</span>
         </div>
         <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="pauseBtn" class="action-btn">Pause</button>
         <button id="resetBtn" class="action-btn">Reset</button>
         <button id="menuBtn" class="action-btn">Menu</button>
       </div>
@@ -134,6 +135,33 @@
           </div>
           <div class="overlay-actions">
             <button id="levelSelectBackBtn" class="action-btn">Back to Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Screen -->
+      <div id="pauseOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Paused">
+        <div class="overlay-card menu-card">
+          <div class="overlay-badge">Gyroscope Halted</div>
+          <h2>Paused</h2>
+          <p class="menu-desc">Take a moment to study the stained-glass alignments.</p>
+          <div class="menu-buttons">
+            <button id="resumeBtn" class="action-btn primary">Resume</button>
+            <button id="pauseRestartBtn" class="action-btn">Restart Level</button>
+            <button id="pauseMenuBtn" class="action-btn">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over Screen -->
+      <div id="gameOverOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Game Over">
+        <div class="overlay-card menu-card">
+          <div class="overlay-badge">Resonance Lost</div>
+          <h2>Game Over</h2>
+          <p id="gameOverSubtitle" class="menu-desc">The gyroscope destabilized before all nodes were charged.</p>
+          <div class="overlay-actions">
+            <button id="gameOverMenuBtn" class="action-btn">Main Menu</button>
+            <button id="retryBtn" class="action-btn primary">Retry Level</button>
           </div>
         </div>
       </div>

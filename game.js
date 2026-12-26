@@ -16,10 +16,13 @@
   const replayBtn = document.getElementById("replayBtn");
   const resetBtn = document.getElementById("resetBtn");
   const muteBtn = document.getElementById("muteBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
   const menuBtn = document.getElementById("menuBtn");
   const mainMenuOverlay = document.getElementById("mainMenuOverlay");
   const instructionsOverlay = document.getElementById("instructionsOverlay");
   const levelSelectOverlay = document.getElementById("levelSelectOverlay");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
   const playBtn = document.getElementById("playBtn");
   const levelSelectBtn = document.getElementById("levelSelectBtn");
   const instructionsBtn = document.getElementById("instructionsBtn");
@@ -27,6 +30,11 @@
   const instructionsBackBtn = document.getElementById("instructionsBackBtn");
   const instructionsStartBtn = document.getElementById("instructionsStartBtn");
   const levelSelectBackBtn = document.getElementById("levelSelectBackBtn");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const pauseRestartBtn = document.getElementById("pauseRestartBtn");
+  const pauseMenuBtn = document.getElementById("pauseMenuBtn");
+  const retryBtn = document.getElementById("retryBtn");
+  const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
   const levelSelectCards = Array.from(document.querySelectorAll(".level-select-card"));
   const rotCCWBtn = document.getElementById("rotCCWBtn");
   const rotCWBtn = document.getElementById("rotCWBtn");
@@ -80,6 +88,7 @@
     {
       name: "Harmonic Alignment",
       sectors: 6,
+      maxMoves: 12,
       hint: "Level 1: Align the two rings so both outer beams deflect into the matching core gems.",
       emitters: [
         { pos: "outer", sector: 0, dir: "in", color: "cyan" },
@@ -113,6 +122,7 @@
     {
       name: "Prismatic Split",
       sectors: 8,
+      maxMoves: 16,
       hint: "Level 2: Use the prismatic splitter on the outer ring to feed two cyan gems, and route magenta around the baffle.",
       emitters: [
         { pos: "outer", sector: 0, dir: "in", color: "cyan" },
@@ -156,6 +166,7 @@
     {
       name: "Kaleido Core",
       sectors: 12,
+      maxMoves: 22,
       hint: "Level 3: Combine chromatic lenses, splitters, and mirrors across all 3 rings to ignite all 4 receptors.",
       emitters: [
         { pos: "outer", sector: 0, dir: "in", color: "white" },
@@ -204,13 +215,14 @@
     },
   ];
 
-  // --- Game State ---
+  // --- Game State Machine ---
+  // States: "menu" | "instructions" | "levels" | "gameplay" | "pause" | "victory" | "gameover"
+  let gameState = "menu";
   let currentLevelIdx = 0;
   let moves = 0;
   let selectedRing = 0;
   let ringStates = []; // { rotation: int, visualAngle: float }
   let completedLevels = new Set();
-  let levelWon = false;
   let beams = []; // Computed ray segments for rendering
   let litTargets = new Set();
   let pulseTime = 0;
@@ -223,14 +235,12 @@
     currentLevelIdx = idx;
     const lvl = LEVELS[idx];
     moves = 0;
-    levelWon = false;
     selectedRing = 0;
     ringStates = lvl.rings.map((r) => ({
       rotation: r.initialRotation,
       visualAngle: (r.initialRotation * Math.PI * 2) / lvl.sectors,
     }));
 
-    winOverlay.classList.add("hidden");
     levelHintEl.textContent = lvl.hint;
     updateLevelButtons();
     recomputeRays();
@@ -246,13 +256,13 @@
 
   function updateHUD() {
     const lvl = LEVELS[currentLevelIdx];
-    moveCountEl.textContent = String(moves);
+    moveCountEl.textContent = `${moves} / ${lvl.maxMoves}`;
     gemCountEl.textContent = `${litTargets.size} / ${lvl.targets.length}`;
     selectedRingLabel.textContent = `Ring ${selectedRing + 1}`;
   }
 
   function rotateRing(ringIdx, delta) {
-    if (levelWon) return;
+    if (gameState !== "gameplay") return;
     const lvl = LEVELS[currentLevelIdx];
     if (ringIdx < 0 || ringIdx >= lvl.rings.length) return;
     ringStates[ringIdx].rotation = mod(ringStates[ringIdx].rotation + delta, lvl.sectors);
@@ -260,13 +270,12 @@
     playRotateSound(delta);
     recomputeRays();
     updateHUD();
-    checkWin();
+    checkWinOrGameOver();
   }
 
-  function checkWin() {
+  function checkWinOrGameOver() {
     const lvl = LEVELS[currentLevelIdx];
-    if (litTargets.size === lvl.targets.length && !levelWon) {
-      levelWon = true;
+    if (litTargets.size === lvl.targets.length) {
       completedLevels.add(currentLevelIdx);
       updateLevelButtons();
       playWinSound();
@@ -284,8 +293,10 @@
         nextBtn.style.display = "inline-block";
       }
       setTimeout(() => {
-        winOverlay.classList.remove("hidden");
+        setState("victory");
       }, 280);
+    } else if (moves >= lvl.maxMoves) {
+      setState("gameover");
     }
   }
 
@@ -764,6 +775,7 @@
 
   // --- Input Handling ---
   canvas.addEventListener("click", (e) => {
+    if (gameState !== "gameplay") return;
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
@@ -789,6 +801,17 @@
   });
 
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+      if (gameState === "gameplay") {
+        setState("pause");
+        return;
+      } else if (gameState === "pause") {
+        setState("gameplay");
+        return;
+      }
+    }
+    if (gameState !== "gameplay") return;
+
     const lvl = LEVELS[currentLevelIdx];
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
       e.preventDefault();
@@ -817,11 +840,18 @@
 
   rotCCWBtn.addEventListener("click", () => rotateRing(selectedRing, -1));
   rotCWBtn.addEventListener("click", () => rotateRing(selectedRing, 1));
-  resetBtn.addEventListener("click", () => loadLevel(currentLevelIdx));
-  replayBtn.addEventListener("click", () => loadLevel(currentLevelIdx));
+  resetBtn.addEventListener("click", () => {
+    loadLevel(currentLevelIdx);
+    setState("gameplay");
+  });
+  replayBtn.addEventListener("click", () => {
+    loadLevel(currentLevelIdx);
+    setState("gameplay");
+  });
   nextBtn.addEventListener("click", () => {
     const nextIdx = (currentLevelIdx + 1) % LEVELS.length;
     loadLevel(nextIdx);
+    setState("gameplay");
   });
 
   function toggleMute() {
@@ -830,49 +860,67 @@
     menuSoundBtn.textContent = muted ? "Sound: Off 🔇" : "Sound: On 🔊";
   }
 
-  function showScreen(screen) {
-    mainMenuOverlay.classList.toggle("hidden", screen !== "menu");
-    instructionsOverlay.classList.toggle("hidden", screen !== "instructions");
-    levelSelectOverlay.classList.toggle("hidden", screen !== "levels");
-    if (screen === "game") {
-      winOverlay.classList.add("hidden");
-    }
+  function setState(nextState) {
+    gameState = nextState;
+    mainMenuOverlay.classList.toggle("hidden", gameState !== "menu");
+    instructionsOverlay.classList.toggle("hidden", gameState !== "instructions");
+    levelSelectOverlay.classList.toggle("hidden", gameState !== "levels");
+    pauseOverlay.classList.toggle("hidden", gameState !== "pause");
+    winOverlay.classList.toggle("hidden", gameState !== "victory");
+    gameOverOverlay.classList.toggle("hidden", gameState !== "gameover");
   }
 
   muteBtn.addEventListener("click", toggleMute);
   menuSoundBtn.addEventListener("click", toggleMute);
 
-  menuBtn.addEventListener("click", () => showScreen("menu"));
+  pauseBtn.addEventListener("click", () => {
+    if (gameState === "gameplay") setState("pause");
+    else if (gameState === "pause") setState("gameplay");
+  });
+  resumeBtn.addEventListener("click", () => setState("gameplay"));
+  pauseRestartBtn.addEventListener("click", () => {
+    loadLevel(currentLevelIdx);
+    setState("gameplay");
+  });
+  pauseMenuBtn.addEventListener("click", () => setState("menu"));
+
+  retryBtn.addEventListener("click", () => {
+    loadLevel(currentLevelIdx);
+    setState("gameplay");
+  });
+  gameOverMenuBtn.addEventListener("click", () => setState("menu"));
+
+  menuBtn.addEventListener("click", () => setState("menu"));
   playBtn.addEventListener("click", () => {
     loadLevel(currentLevelIdx);
-    showScreen("game");
+    setState("gameplay");
   });
-  instructionsBtn.addEventListener("click", () => showScreen("instructions"));
-  instructionsBackBtn.addEventListener("click", () => showScreen("menu"));
+  instructionsBtn.addEventListener("click", () => setState("instructions"));
+  instructionsBackBtn.addEventListener("click", () => setState("menu"));
   instructionsStartBtn.addEventListener("click", () => {
     loadLevel(currentLevelIdx);
-    showScreen("game");
+    setState("gameplay");
   });
-  levelSelectBtn.addEventListener("click", () => showScreen("levels"));
-  levelSelectBackBtn.addEventListener("click", () => showScreen("menu"));
+  levelSelectBtn.addEventListener("click", () => setState("levels"));
+  levelSelectBackBtn.addEventListener("click", () => setState("menu"));
 
   levelSelectCards.forEach((card) => {
     card.addEventListener("click", () => {
       const idx = Number(card.dataset.level);
       loadLevel(idx);
-      showScreen("game");
+      setState("gameplay");
     });
   });
 
   levelBtns.forEach((btn, idx) => {
     btn.addEventListener("click", () => {
       loadLevel(idx);
-      showScreen("game");
+      setState("gameplay");
     });
   });
 
   // Start Game (Main Menu visible initially)
   loadLevel(0);
-  showScreen("menu");
+  setState("menu");
   requestAnimationFrame(draw);
 })();
