@@ -1292,7 +1292,35 @@
     }
   });
 
+  function cycleSelectedShard(step) {
+    const shards = [];
+    ringStates.forEach((rs, rIdx) => {
+      Object.keys(rs.elements)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .forEach((localSector) => {
+          shards.push({ ringIdx: rIdx, localSector });
+        });
+    });
+    if (shards.length === 0) return;
+
+    let curIdx = -1;
+    if (selectedShard) {
+      curIdx = shards.findIndex(
+        (s) => s.ringIdx === selectedShard.ringIdx && s.localSector === selectedShard.localSector
+      );
+    }
+    const nextIdx = mod(curIdx + step, shards.length);
+    selectedShard = shards[nextIdx];
+    selectedRing = selectedShard.ringIdx;
+    playTone(380, 0.05, "sine", 0.05);
+    updateHUD();
+  }
+
   window.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+      e.preventDefault();
+    }
     if (e.key === "Escape" || e.key === "p" || e.key === "P") {
       if (gameState === "gameplay") {
         setState("pause");
@@ -1306,27 +1334,21 @@
 
     const lvl = LEVELS[currentLevelIdx];
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
-      e.preventDefault();
       rotateRing(selectedRing, -1);
     } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
-      e.preventDefault();
       rotateRing(selectedRing, 1);
     } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
-      e.preventDefault();
-      selectedRing = Math.min(lvl.rings.length - 1, selectedRing + 1);
-      updateHUD();
+      cycleSelectedShard(1);
     } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
-      e.preventDefault();
-      selectedRing = Math.max(0, selectedRing - 1);
-      updateHUD();
+      cycleSelectedShard(-1);
+    } else if (e.key === " " || e.key === "e" || e.key === "E") {
+      rotateSelectedShard();
     } else if (["1", "2", "3"].includes(e.key)) {
       const idx = Number(e.key) - 1;
       if (idx < lvl.rings.length) {
         selectedRing = idx;
         updateHUD();
       }
-    } else if (e.key === "e" || e.key === "E") {
-      rotateSelectedShard();
     } else if (e.key === "r" || e.key === "R") {
       loadLevel(currentLevelIdx);
     }
