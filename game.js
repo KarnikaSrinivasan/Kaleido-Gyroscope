@@ -427,7 +427,7 @@
     const tutorialDone =
       currentLevelIdx !== 0 || (tutorialProgress.shardInteracted && tutorialProgress.ringRotated);
     const symmetryAligned =
-      currentLevelIdx !== 1 || ringStates.every((rs) => rs.rotation === 0);
+      currentLevelIdx === 0 || ringStates.every((rs) => rs.rotation === 0);
     if (litTargets.size === lvl.targets.length && stabilityPct >= 75 && tutorialDone && symmetryAligned) {
       completedLevels.add(currentLevelIdx);
       if (currentLevelIdx + 1 < LEVELS.length) {
