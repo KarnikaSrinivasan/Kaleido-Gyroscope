@@ -258,6 +258,7 @@
   let tutorialTasks = { ringRotated: false, shardRotated: false };
   let coachStepIdx = -1; // 0..5 during walkthrough, -1 when done
   let ringPracticeStep = -1; // 0 = select Ring 1, 1 = select Ring 2, 2 = select Ring 3, -1 = done
+  let rotatePracticeActive = false;
 
   const COACH_STEPS = [
     {
@@ -306,6 +307,16 @@
       tutorialCoachmark.classList.remove("hidden");
       return;
     }
+    if (rotatePracticeActive) {
+      coachStepLabel.textContent = "Rotation Practice";
+      coachTitle.textContent = "Rotate Ring 2 to 0°";
+      coachBody.textContent = "Use ⟲ Ring Left / Ring Right ⟳ buttons (or A / D, ← / →) to rotate Ring 2 counter-clockwise (⟲) to 0°.";
+      rotCCWBtn.classList.add("hud-highlight");
+      rotCWBtn.classList.add("hud-highlight");
+      coachNextBtn.style.display = "none";
+      tutorialCoachmark.classList.remove("hidden");
+      return;
+    }
     if (coachStepIdx < 0 || coachStepIdx >= COACH_STEPS.length) {
       tutorialCoachmark.classList.add("hidden");
       return;
@@ -330,6 +341,9 @@
       ringPracticeStep += 1;
       if (ringPracticeStep >= 3) {
         ringPracticeStep = -1;
+        rotatePracticeActive = true;
+        selectedRing = 1;
+        updateHUD();
       }
       updateCoachmark();
     }
@@ -411,6 +425,7 @@
     tutorialTasks = { ringRotated: false, shardRotated: false };
     coachStepIdx = 0;
     ringPracticeStep = -1;
+    rotatePracticeActive = false;
     joltTimerMs = 0;
     joltWarnActive = false;
     joltTiltOffset = 0;
@@ -429,6 +444,7 @@
     isTutorialMode = false;
     coachStepIdx = -1;
     ringPracticeStep = -1;
+    rotatePracticeActive = false;
     updateCoachmark();
     currentLevelIdx = idx;
     const lvl = LEVELS[idx];
@@ -556,7 +572,15 @@
     if (ringIdx < 0 || ringIdx >= lvl.rings.length) return;
     ringStates[ringIdx].rotation = mod(ringStates[ringIdx].rotation + delta, lvl.sectors);
     moves += 1;
-    if (isTutorialMode) tutorialTasks.ringRotated = true;
+    if (isTutorialMode) {
+      tutorialTasks.ringRotated = true;
+      if (rotatePracticeActive && ringIdx === 1 && ringStates[1].rotation === 0) {
+        rotatePracticeActive = false;
+        coachTitle.textContent = "✓ Target Position Reached!";
+        coachBody.textContent = "Ring 2 is now aligned at 0°. Next, rotate the shard (Space / E) to complete the tutorial!";
+        setTimeout(() => updateCoachmark(), 1800);
+      }
+    }
     playRotateSound(delta);
     recomputeRays();
     updateHUD();
