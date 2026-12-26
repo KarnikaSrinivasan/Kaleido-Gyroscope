@@ -190,6 +190,23 @@
         </div>
       </div>
 
+      <!-- Game Completed Screen (after Level 3) -->
+      <div id="gameCompletedOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Game Completed">
+        <div class="overlay-card menu-card">
+          <div class="overlay-badge">Mastery Achieved</div>
+          <h2 class="menu-title">Game Completed!</h2>
+          <p class="menu-desc">You stabilized the Kaleido Gyroscope across all three stained-glass rose window levels.</p>
+          <div class="overlay-stats">
+            <span>Final Level Moves: <strong id="completedMoves">0</strong></span>
+          </div>
+          <div class="menu-buttons">
+            <button id="playAgainBtn" class="action-btn primary">Play Again</button>
+            <button id="completedLevelSelectBtn" class="action-btn">Level Selection</button>
+            <button id="completedMenuBtn" class="action-btn">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
       <div id="winOverlay" class="overlay hidden" role="dialog" aria-modal="true">
         <div class="overlay-card">
           <div class="overlay-badge">Resonance Achieved</div>

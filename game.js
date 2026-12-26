@@ -31,6 +31,11 @@
   const levelSelectOverlay = document.getElementById("levelSelectOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const gameCompletedOverlay = document.getElementById("gameCompletedOverlay");
+  const completedMovesEl = document.getElementById("completedMoves");
+  const playAgainBtn = document.getElementById("playAgainBtn");
+  const completedLevelSelectBtn = document.getElementById("completedLevelSelectBtn");
+  const completedMenuBtn = document.getElementById("completedMenuBtn");
   const playBtn = document.getElementById("playBtn");
   const levelSelectBtn = document.getElementById("levelSelectBtn");
   const instructionsBtn = document.getElementById("instructionsBtn");
@@ -444,15 +449,15 @@
         winSubtitle.textContent = `${lvl.name} — All nodes charged & platform stabilized (${stabilityPct}%).`;
         nextBtn.textContent = "Next Level";
         nextBtn.style.display = "inline-block";
+        setTimeout(() => {
+          setState("victory");
+        }, 280);
       } else {
-        winTitle.textContent = "All 3 Levels Complete!";
-        winSubtitle.textContent = "You mastered the Kaleido Gyroscope.";
-        nextBtn.textContent = "Play From Level 1";
-        nextBtn.style.display = "inline-block";
+        completedMovesEl.textContent = String(moves);
+        setTimeout(() => {
+          setState("completed");
+        }, 280);
       }
-      setTimeout(() => {
-        setState("victory");
-      }, 280);
     } else if (moves >= lvl.maxMoves || failures >= MAX_FAILURES) {
       setState("gameover");
     }
@@ -1460,6 +1465,7 @@
     pauseOverlay.classList.toggle("hidden", gameState !== "pause");
     winOverlay.classList.toggle("hidden", gameState !== "victory");
     gameOverOverlay.classList.toggle("hidden", gameState !== "gameover");
+    gameCompletedOverlay.classList.toggle("hidden", gameState !== "completed");
   }
 
   muteBtn.addEventListener("click", toggleMute);
@@ -1481,6 +1487,13 @@
     setState("gameplay");
   });
   gameOverMenuBtn.addEventListener("click", () => setState("menu"));
+
+  playAgainBtn.addEventListener("click", () => {
+    loadLevel(0);
+    setState("gameplay");
+  });
+  completedLevelSelectBtn.addEventListener("click", () => setState("levels"));
+  completedMenuBtn.addEventListener("click", () => setState("menu"));
 
   menuBtn.addEventListener("click", () => setState("menu"));
   playBtn.addEventListener("click", () => {
