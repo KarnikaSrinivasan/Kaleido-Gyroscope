@@ -16,6 +16,17 @@
   const replayBtn = document.getElementById("replayBtn");
   const resetBtn = document.getElementById("resetBtn");
   const muteBtn = document.getElementById("muteBtn");
+  const menuBtn = document.getElementById("menuBtn");
+  const mainMenuOverlay = document.getElementById("mainMenuOverlay");
+  const instructionsOverlay = document.getElementById("instructionsOverlay");
+  const levelSelectOverlay = document.getElementById("levelSelectOverlay");
+  const playBtn = document.getElementById("playBtn");
+  const levelSelectBtn = document.getElementById("levelSelectBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const menuSoundBtn = document.getElementById("menuSoundBtn");
+  const instructionsBackBtn = document.getElementById("instructionsBackBtn");
+  const levelSelectBackBtn = document.getElementById("levelSelectBackBtn");
+  const levelSelectCards = Array.from(document.querySelectorAll(".level-select-card"));
   const rotCCWBtn = document.getElementById("rotCCWBtn");
   const rotCWBtn = document.getElementById("rotCWBtn");
   const levelBtns = Array.from(document.querySelectorAll(".level-btn"));
@@ -812,16 +823,51 @@
     loadLevel(nextIdx);
   });
 
-  muteBtn.addEventListener("click", () => {
+  function toggleMute() {
     muted = !muted;
     muteBtn.textContent = muted ? "🔇" : "🔊";
+    menuSoundBtn.textContent = muted ? "Sound: Off 🔇" : "Sound: On 🔊";
+  }
+
+  function showScreen(screen) {
+    mainMenuOverlay.classList.toggle("hidden", screen !== "menu");
+    instructionsOverlay.classList.toggle("hidden", screen !== "instructions");
+    levelSelectOverlay.classList.toggle("hidden", screen !== "levels");
+    if (screen === "game") {
+      winOverlay.classList.add("hidden");
+    }
+  }
+
+  muteBtn.addEventListener("click", toggleMute);
+  menuSoundBtn.addEventListener("click", toggleMute);
+
+  menuBtn.addEventListener("click", () => showScreen("menu"));
+  playBtn.addEventListener("click", () => {
+    loadLevel(currentLevelIdx);
+    showScreen("game");
+  });
+  instructionsBtn.addEventListener("click", () => showScreen("instructions"));
+  instructionsBackBtn.addEventListener("click", () => showScreen("menu"));
+  levelSelectBtn.addEventListener("click", () => showScreen("levels"));
+  levelSelectBackBtn.addEventListener("click", () => showScreen("menu"));
+
+  levelSelectCards.forEach((card) => {
+    card.addEventListener("click", () => {
+      const idx = Number(card.dataset.level);
+      loadLevel(idx);
+      showScreen("game");
+    });
   });
 
   levelBtns.forEach((btn, idx) => {
-    btn.addEventListener("click", () => loadLevel(idx));
+    btn.addEventListener("click", () => {
+      loadLevel(idx);
+      showScreen("game");
+    });
   });
 
-  // Start Game
+  // Start Game (Main Menu visible initially)
   loadLevel(0);
+  showScreen("menu");
   requestAnimationFrame(draw);
 })();

@@ -31,11 +31,69 @@
         </div>
         <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
         <button id="resetBtn" class="action-btn">Reset</button>
+        <button id="menuBtn" class="action-btn">Menu</button>
       </div>
     </header>
 
     <main class="stage-wrap">
       <canvas id="gameCanvas" width="760" height="760"></canvas>
+
+      <!-- Main Menu Screen -->
+      <div id="mainMenuOverlay" class="overlay" role="dialog" aria-modal="true" aria-label="Main Menu">
+        <div class="overlay-card menu-card">
+          <div class="overlay-badge">G1137</div>
+          <h2 class="menu-title">Kaleido Gyroscope</h2>
+          <p class="menu-desc">Align the stained-glass gyroscope rings to guide light beams into every receptor gem.</p>
+          <div class="menu-buttons">
+            <button id="playBtn" class="action-btn primary">Play</button>
+            <button id="levelSelectBtn" class="action-btn">Level Selection</button>
+            <button id="instructionsBtn" class="action-btn">Instructions</button>
+            <button id="menuSoundBtn" class="action-btn">Sound: On 🔊</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Instructions Screen -->
+      <div id="instructionsOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Instructions">
+        <div class="overlay-card menu-card">
+          <div class="overlay-badge">How To Play</div>
+          <h2>Instructions</h2>
+          <ul class="instructions-list">
+            <li><strong>Select a Ring:</strong> Click a ring or press <kbd>1</kbd>–<kbd>3</kbd> / <kbd>↑</kbd> <kbd>↓</kbd>.</li>
+            <li><strong>Rotate:</strong> Click the selected ring again, use the Rotate buttons, or press <kbd>A</kbd> / <kbd>D</kbd> / <kbd>←</kbd> / <kbd>→</kbd>.</li>
+            <li><strong>Optics:</strong> Mirrors deflect beams, splitters divide them, and lenses tint their color.</li>
+            <li><strong>Goal:</strong> Illuminate all core receptor gems with matching beam colors simultaneously.</li>
+          </ul>
+          <div class="overlay-actions">
+            <button id="instructionsBackBtn" class="action-btn primary">Back to Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level Selection Screen -->
+      <div id="levelSelectOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Level Selection">
+        <div class="overlay-card menu-card">
+          <div class="overlay-badge">Select Stage</div>
+          <h2>Level Selection</h2>
+          <div class="level-select-grid">
+            <button class="level-select-card" data-level="0">
+              <span class="ls-num">Level 1</span>
+              <span class="ls-name">Harmonic Alignment</span>
+            </button>
+            <button class="level-select-card" data-level="1">
+              <span class="ls-num">Level 2</span>
+              <span class="ls-name">Prismatic Split</span>
+            </button>
+            <button class="level-select-card" data-level="2">
+              <span class="ls-num">Level 3</span>
+              <span class="ls-name">Kaleido Core</span>
+            </button>
+          </div>
+          <div class="overlay-actions">
+            <button id="levelSelectBackBtn" class="action-btn">Back to Menu</button>
+          </div>
+        </div>
+      </div>
 
       <div id="winOverlay" class="overlay hidden" role="dialog" aria-modal="true">
         <div class="overlay-card">

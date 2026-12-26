@@ -249,6 +249,82 @@ body {
   gap: 10px;
 }
 
+.menu-card {
+  max-width: 400px;
+}
+
+.menu-title {
+  font-size: 1.75rem;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-gold), var(--accent-magenta));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.menu-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-buttons .action-btn {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 0.95rem;
+}
+
+.instructions-list {
+  text-align: left;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.instructions-list strong {
+  color: var(--text-main);
+}
+
+.level-select-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.level-select-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.level-select-card:hover {
+  background: rgba(78, 242, 255, 0.14);
+  border-color: var(--accent-cyan);
+}
+
+.ls-num {
+  font-weight: 700;
+  color: var(--accent-cyan);
+  font-size: 0.9rem;
+}
+
+.ls-name {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
 .hud-bottom {
   display: flex;
   flex-direction: column;
