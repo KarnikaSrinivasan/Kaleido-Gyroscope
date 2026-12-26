@@ -6,6 +6,7 @@
 
   const moveCountEl = document.getElementById("moveCount");
   const angleDisplayEl = document.getElementById("angleDisplay");
+  const stabilityDisplayEl = document.getElementById("stabilityDisplay");
   const gemCountEl = document.getElementById("gemCount");
   const selectedRingLabel = document.getElementById("selectedRingLabel");
   const levelHintEl = document.getElementById("levelHint");
@@ -296,10 +297,34 @@
     });
   }
 
+  function computePlatformStability() {
+    const lvl = LEVELS[currentLevelIdx];
+    // Measure how close all rings are to aligned equilibrium (0)
+    let totalOffset = 0;
+    ringStates.forEach((rs) => {
+      const dist = Math.min(rs.rotation, lvl.sectors - rs.rotation);
+      totalOffset += dist;
+    });
+    const maxOffset = ringStates.length * (lvl.sectors / 2);
+    const ratio = maxOffset > 0 ? 1 - totalOffset / maxOffset : 1;
+    const stabilityPct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+    // Signed tilt angle in degrees (-25° to +25°)
+    const signedTilt = ringStates.reduce((acc, rs, idx) => {
+      const half = lvl.sectors / 2;
+      const d = rs.rotation <= half ? rs.rotation : rs.rotation - lvl.sectors;
+      return acc + d * (idx % 2 === 0 ? 1 : -1);
+    }, 0);
+    const platformTiltDeg = Math.max(-25, Math.min(25, signedTilt * 4));
+    return { stabilityPct, platformTiltDeg };
+  }
+
   function updateHUD() {
     const lvl = LEVELS[currentLevelIdx];
     const deg = Math.round((ringStates[selectedRing].rotation * 360) / lvl.sectors);
+    const { stabilityPct } = computePlatformStability();
     angleDisplayEl.textContent = `${deg}°`;
+    stabilityDisplayEl.textContent = `${stabilityPct}%`;
+    stabilityDisplayEl.style.color = stabilityPct >= 75 ? "#38e59b" : stabilityPct >= 45 ? "#ffd166" : "#ff4d6d";
     moveCountEl.textContent = `${moves} / ${lvl.maxMoves}`;
     gemCountEl.textContent = `${litTargets.size} / ${lvl.targets.length}`;
     selectedRingLabel.textContent = `Ring ${selectedRing + 1}`;
@@ -838,6 +863,40 @@
       ctx.fillText(sym, 0, 1);
       ctx.restore();
     });
+
+    // Draw Tilting Balance Platform & Stability Zone at bottom of stage
+    const { stabilityPct, platformTiltDeg } = computePlatformStability();
+    const platX = cx;
+    const platY = canvas.height - 26;
+    const inZone = stabilityPct >= 75;
+    ctx.save();
+    // Stability zone bar background
+    ctx.fillStyle = "rgba(16, 12, 34, 0.85)";
+    ctx.strokeStyle = "rgba(255, 209, 102, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(platX - 110, platY - 12, 220, 24, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Green target stability zone in center
+    ctx.fillStyle = inZone ? "rgba(56, 229, 155, 0.32)" : "rgba(56, 229, 155, 0.16)";
+    ctx.fillRect(platX - 32, platY - 9, 64, 18);
+
+    // Tilting platform beam
+    ctx.translate(platX, platY);
+    ctx.rotate((platformTiltDeg * Math.PI) / 180);
+    ctx.strokeStyle = inZone ? "#38e59b" : "#ffd166";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-70, 0);
+    ctx.lineTo(70, 0);
+    ctx.stroke();
+    ctx.fillStyle = "#4ef2ff";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     // Draw Dragging Node Ghost & Target Rail Slot
     if (draggingNode) {
