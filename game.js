@@ -25,6 +25,7 @@
   const instructionsBtn = document.getElementById("instructionsBtn");
   const menuSoundBtn = document.getElementById("menuSoundBtn");
   const instructionsBackBtn = document.getElementById("instructionsBackBtn");
+  const instructionsStartBtn = document.getElementById("instructionsStartBtn");
   const levelSelectBackBtn = document.getElementById("levelSelectBackBtn");
   const levelSelectCards = Array.from(document.querySelectorAll(".level-select-card"));
   const rotCCWBtn = document.getElementById("rotCCWBtn");
@@ -848,6 +849,10 @@
   });
   instructionsBtn.addEventListener("click", () => showScreen("instructions"));
   instructionsBackBtn.addEventListener("click", () => showScreen("menu"));
+  instructionsStartBtn.addEventListener("click", () => {
+    loadLevel(currentLevelIdx);
+    showScreen("game");
+  });
   levelSelectBtn.addEventListener("click", () => showScreen("levels"));
   levelSelectBackBtn.addEventListener("click", () => showScreen("menu"));
 

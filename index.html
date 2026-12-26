@@ -55,17 +55,60 @@
 
       <!-- Instructions Screen -->
       <div id="instructionsOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Instructions">
-        <div class="overlay-card menu-card">
+        <div class="overlay-card instructions-card">
           <div class="overlay-badge">How To Play</div>
           <h2>Instructions</h2>
-          <ul class="instructions-list">
-            <li><strong>Select a Ring:</strong> Click a ring or press <kbd>1</kbd>–<kbd>3</kbd> / <kbd>↑</kbd> <kbd>↓</kbd>.</li>
-            <li><strong>Rotate:</strong> Click the selected ring again, use the Rotate buttons, or press <kbd>A</kbd> / <kbd>D</kbd> / <kbd>←</kbd> / <kbd>→</kbd>.</li>
-            <li><strong>Optics:</strong> Mirrors deflect beams, splitters divide them, and lenses tint their color.</li>
-            <li><strong>Goal:</strong> Illuminate all core receptor gems with matching beam colors simultaneously.</li>
-          </ul>
+
+          <div class="mechanics-grid">
+            <div class="mech-item">
+              <strong>Gyroscope Rotation</strong>
+              <span>Rotate concentric rings step-by-step to align optical paths.</span>
+            </div>
+            <div class="mech-item">
+              <strong>Symmetry Shards</strong>
+              <span>Mirrors, splitters, and tint lenses deflect, divide, or recolor beams.</span>
+            </div>
+            <div class="mech-item">
+              <strong>Charged Nodes</strong>
+              <span>Core receptor gems ignite when struck by a matching-color beam.</span>
+            </div>
+            <div class="mech-item">
+              <strong>Platform Stabilization</strong>
+              <span>Light all charged nodes simultaneously to stabilize the gyroscope.</span>
+            </div>
+          </div>
+
+          <div class="controls-demo">
+            <div class="demo-box">
+              <div class="demo-visual">
+                <svg viewBox="0 0 64 44" width="64" height="44" aria-hidden="true">
+                  <circle cx="32" cy="22" r="17" fill="none" stroke="#4ef2ff" stroke-width="2" stroke-dasharray="6 3"/>
+                  <path d="M46 12 L51 19 L43 19 Z" fill="#ffd166"/>
+                  <circle cx="32" cy="22" r="6" fill="#ff5ce1" opacity="0.8"/>
+                </svg>
+              </div>
+              <div class="demo-text">
+                <strong>Mouse</strong>
+                <span>Click a ring to select; click again to rotate CW.</span>
+              </div>
+            </div>
+            <div class="demo-box">
+              <div class="demo-visual">
+                <div class="key-cluster">
+                  <kbd>↑</kbd>
+                  <div class="key-row"><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div>
+                </div>
+              </div>
+              <div class="demo-text">
+                <strong>Keyboard</strong>
+                <span><kbd>1</kbd>–<kbd>3</kbd> / <kbd>↑</kbd><kbd>↓</kbd> select · <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> rotate · <kbd>R</kbd> reset</span>
+              </div>
+            </div>
+          </div>
+
           <div class="overlay-actions">
-            <button id="instructionsBackBtn" class="action-btn primary">Back to Menu</button>
+            <button id="instructionsBackBtn" class="action-btn">Back</button>
+            <button id="instructionsStartBtn" class="action-btn primary">Start Game</button>
           </div>
         </div>
       </div>
