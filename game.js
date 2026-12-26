@@ -43,10 +43,18 @@
   const levelBtns = Array.from(document.querySelectorAll(".level-btn"));
 
   const COLORS = {
-    cyan: "#4ef2ff",
-    magenta: "#ff5ce1",
-    gold: "#ffd166",
+    red: "#ff4d6d",
+    blue: "#4ea8ff",
+    yellow: "#ffd166",
+    green: "#38e59b",
     white: "#ffffff",
+  };
+
+  const NODE_SYMBOLS = {
+    red: "▲",
+    blue: "◆",
+    yellow: "★",
+    green: "●",
   };
 
   // --- Minimal Web Audio Synthesizer ---
@@ -93,12 +101,12 @@
       maxMoves: 12,
       hint: "Level 1: Align the two rings so both outer beams deflect into the matching core gems.",
       emitters: [
-        { pos: "outer", sector: 0, dir: "in", color: "cyan" },
-        { pos: "outer", sector: 3, dir: "in", color: "magenta" },
+        { pos: "outer", sector: 0, dir: "in", color: "blue" },
+        { pos: "outer", sector: 3, dir: "in", color: "red" },
       ],
       targets: [
-        { pos: "core", sector: 1, color: "cyan" },
-        { pos: "core", sector: 4, color: "magenta" },
+        { pos: "core", sector: 1, color: "blue" },
+        { pos: "core", sector: 4, color: "red" },
       ],
       rings: [
         {
@@ -127,13 +135,13 @@
       maxMoves: 16,
       hint: "Level 2: Use the prismatic splitter on the outer ring to feed two cyan gems, and route magenta around the baffle.",
       emitters: [
-        { pos: "outer", sector: 0, dir: "in", color: "cyan" },
-        { pos: "outer", sector: 4, dir: "in", color: "magenta" },
+        { pos: "outer", sector: 0, dir: "in", color: "blue" },
+        { pos: "outer", sector: 4, dir: "in", color: "red" },
       ],
       targets: [
-        { pos: "core", sector: 1, color: "cyan" },
-        { pos: "core", sector: 7, color: "cyan" },
-        { pos: "core", sector: 5, color: "magenta" },
+        { pos: "core", sector: 1, color: "blue" },
+        { pos: "core", sector: 7, color: "green" },
+        { pos: "core", sector: 5, color: "red" },
       ],
       rings: [
         {
@@ -142,6 +150,7 @@
           elements: {
             4: { type: "block" },
             5: { type: "pass" },
+            7: { type: "tint", color: "green" },
           },
         },
         {
@@ -172,13 +181,13 @@
       hint: "Level 3: Combine chromatic lenses, splitters, and mirrors across all 3 rings to ignite all 4 receptors.",
       emitters: [
         { pos: "outer", sector: 0, dir: "in", color: "white" },
-        { pos: "outer", sector: 6, dir: "in", color: "magenta" },
+        { pos: "outer", sector: 6, dir: "in", color: "red" },
       ],
       targets: [
-        { pos: "core", sector: 1, color: "cyan" },
-        { pos: "core", sector: 11, color: "gold" },
-        { pos: "core", sector: 7, color: "magenta" },
-        { pos: "core", sector: 5, color: "magenta" },
+        { pos: "core", sector: 1, color: "blue" },
+        { pos: "core", sector: 11, color: "yellow" },
+        { pos: "core", sector: 7, color: "green" },
+        { pos: "core", sector: 5, color: "red" },
       ],
       rings: [
         {
@@ -186,8 +195,9 @@
           initialRotation: 7,
           elements: {
             0: { type: "block" },
-            1: { type: "tint", color: "cyan" },
-            11: { type: "tint", color: "gold" },
+            1: { type: "tint", color: "blue" },
+            11: { type: "tint", color: "yellow" },
+            7: { type: "tint", color: "green" },
             6: { type: "block" },
           },
         },
@@ -235,9 +245,21 @@
     return ((n % m) + m) % m;
   }
 
+  // Prevent two identically charged nodes from occupying the same rail simultaneously
+  function enforceUniqueRailCharges(lvl) {
+    const seen = new Set();
+    return lvl.targets.filter((t) => {
+      const key = `${t.sector}:${t.color}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
   function loadLevel(idx) {
     currentLevelIdx = idx;
     const lvl = LEVELS[idx];
+    lvl.targets = enforceUniqueRailCharges(lvl);
     moves = 0;
     selectedRing = 0;
     selectedShard = null;
@@ -770,29 +792,36 @@
       ctx.restore();
     });
 
-    // Draw Target Receptors (Gems)
+    // Draw Target Receptors (Charged Nodes with Color + Symbol)
     lvl.targets.forEach((t, idx) => {
       const a = sectorAngle(t.sector, lvl.sectors);
       const r = t.pos === "core" ? coreR - 22 : maxR + 22;
       const p = polarToXY(cx, cy, r, a);
       const col = COLORS[t.color] || "#ffffff";
+      const sym = NODE_SYMBOLS[t.color] || "●";
       const isLit = litTargets.has(idx);
       const scale = isLit ? 1 + Math.sin(pulseTime * 2) * 0.1 : 1;
 
       ctx.save();
       ctx.translate(p.x, p.y);
-      ctx.rotate(a + Math.PI / 4);
       ctx.scale(scale, scale);
 
       ctx.beginPath();
-      ctx.rect(-10, -10, 20, 20);
-      ctx.fillStyle = isLit ? col : "rgba(15, 20, 38, 0.9)";
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fillStyle = isLit ? col : "rgba(15, 20, 38, 0.92)";
       ctx.shadowColor = col;
-      ctx.shadowBlur = isLit ? 20 : 0;
+      ctx.shadowBlur = isLit ? 20 : 4;
       ctx.fill();
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.4;
       ctx.strokeStyle = col;
       ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = isLit ? "#090714" : col;
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(sym, 0, 1);
       ctx.restore();
     });
 
