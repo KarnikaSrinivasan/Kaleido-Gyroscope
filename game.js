@@ -101,6 +101,7 @@
       name: "Harmonic Alignment",
       sectors: 6,
       maxMoves: 12,
+      joltConfig: { intervalMs: 9000, warnMs: 1800, strength: 8 },
       hint: "Level 1: Align the two rings so both outer beams deflect into the matching core gems.",
       emitters: [
         { pos: "outer", sector: 0, dir: "in", color: "blue" },
@@ -135,6 +136,7 @@
       name: "Prismatic Split",
       sectors: 8,
       maxMoves: 16,
+      joltConfig: { intervalMs: 6500, warnMs: 1500, strength: 14 },
       hint: "Level 2: Use the prismatic splitter on the outer ring to feed two cyan gems, and route magenta around the baffle.",
       emitters: [
         { pos: "outer", sector: 0, dir: "in", color: "blue" },
@@ -180,6 +182,7 @@
       name: "Kaleido Core",
       sectors: 12,
       maxMoves: 22,
+      joltConfig: { intervalMs: 4500, warnMs: 1200, strength: 20 },
       hint: "Level 3: Combine chromatic lenses, splitters, and mirrors across all 3 rings to ignite all 4 receptors.",
       emitters: [
         { pos: "outer", sector: 0, dir: "in", color: "white" },
@@ -245,6 +248,13 @@
   let draggingNode = null; // { targetIdx, node, x, y, hoverSector }
   let warningTimer = null;
 
+  // External Jolt State
+  let joltTimerMs = 0;
+  let joltWarnActive = false;
+  let joltNextDir = 1; // 1 = right, -1 = left
+  let joltTiltOffset = 0;
+  let lastFrameTime = 0;
+
   function showWarning(msg) {
     warningBanner.textContent = `⚠ ${msg}`;
     warningBanner.classList.remove("hidden");
@@ -278,6 +288,11 @@
     selectedRing = 0;
     selectedShard = null;
     draggingShard = null;
+    draggingNode = null;
+    joltTimerMs = 0;
+    joltWarnActive = false;
+    joltNextDir = 1;
+    joltTiltOffset = 0;
     ringStates = lvl.rings.map((r) => ({
       rotation: r.initialRotation,
       visualAngle: (r.initialRotation * Math.PI * 2) / lvl.sectors,
@@ -314,7 +329,7 @@
       const d = rs.rotation <= half ? rs.rotation : rs.rotation - lvl.sectors;
       return acc + d * (idx % 2 === 0 ? 1 : -1);
     }, 0);
-    const platformTiltDeg = Math.max(-25, Math.min(25, signedTilt * 4));
+    const platformTiltDeg = Math.max(-25, Math.min(25, signedTilt * 4 + joltTiltOffset));
     return { stabilityPct, platformTiltDeg };
   }
 
@@ -521,8 +536,30 @@
 
   // --- Rendering ---
   function draw(timestamp) {
+    const dt = lastFrameTime ? Math.min(100, timestamp - lastFrameTime) : 16;
+    lastFrameTime = timestamp;
     pulseTime = timestamp * 0.003;
     const lvl = LEVELS[currentLevelIdx];
+
+    // Update External Jolts during gameplay
+    if (gameState === "gameplay" && lvl.joltConfig) {
+      const jc = lvl.joltConfig;
+      joltTimerMs += dt;
+      if (!joltWarnActive && joltTimerMs >= jc.intervalMs - jc.warnMs) {
+        joltWarnActive = true;
+        joltNextDir = Math.random() < 0.5 ? -1 : 1;
+        showWarning(`External Jolt Incoming (${joltNextDir < 0 ? "◀ Left" : "Right ▶"})!`);
+      }
+      if (joltTimerMs >= jc.intervalMs) {
+        joltTimerMs = 0;
+        joltWarnActive = false;
+        joltTiltOffset = joltNextDir * jc.strength;
+        playTone(110, 0.18, "triangle", 0.1);
+      }
+      // Smoothly decay jolt tilt back toward 0
+      joltTiltOffset *= 0.96;
+      if (Math.abs(joltTiltOffset) < 0.1) joltTiltOffset = 0;
+    }
     const { cx, cy, coreR, maxR, radii } = getRingRadii(lvl);
 
     // Smoothly interpolate visualAngle toward target rotation
@@ -897,6 +934,20 @@
     ctx.arc(0, 0, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    // Pre-jolt warning indicator next to platform
+    if (joltWarnActive && gameState === "gameplay") {
+      ctx.save();
+      ctx.fillStyle = Math.sin(pulseTime * 8) > 0 ? "#ff4d6d" : "#ffd166";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        joltNextDir < 0 ? "◀ JOLT" : "JOLT ▶",
+        platX + (joltNextDir < 0 ? -145 : 145),
+        platY + 4
+      );
+      ctx.restore();
+    }
 
     // Draw Dragging Node Ghost & Target Rail Slot
     if (draggingNode) {
