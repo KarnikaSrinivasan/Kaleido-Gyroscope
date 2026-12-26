@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1137 – Kaleido Gyroscope</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud-top">
+      <div class="brand">
+        <span class="brand-code">G1137</span>
+        <h1>Kaleido Gyroscope</h1>
+      </div>
+
+      <div class="level-pills" role="navigation" aria-label="Levels">
+        <button class="level-btn active" data-level="0">Level 1</button>
+        <button class="level-btn" data-level="1">Level 2</button>
+        <button class="level-btn" data-level="2">Level 3</button>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat">
+          <span class="stat-label">Moves</span>
+          <span id="moveCount" class="stat-value">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Gems Lit</span>
+          <span id="gemCount" class="stat-value">0 / 0</span>
+        </div>
+        <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="resetBtn" class="action-btn">Reset</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="760" height="760"></canvas>
+
+      <div id="winOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="overlay-card">
+          <div class="overlay-badge">Resonance Achieved</div>
+          <h2 id="winTitle">Level Complete</h2>
+          <p id="winSubtitle">All kaleidoscope receptors are aligned.</p>
+          <div class="overlay-stats">
+            <span>Moves: <strong id="winMoves">0</strong></span>
+          </div>
+          <div class="overlay-actions">
+            <button id="replayBtn" class="action-btn secondary">Replay</button>
+            <button id="nextBtn" class="action-btn primary">Next Level</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="hud-bottom">
+      <div class="ring-controls">
+        <span class="control-hint">Click a ring or press <kbd>1</kbd>–<kbd>3</kbd> to select</span>
+        <div class="rotate-btns">
+          <button id="rotCCWBtn" class="action-btn" title="Rotate Counter-Clockwise (A / Left)">⟲ Rotate Left</button>
+          <span id="selectedRingLabel" class="ring-badge">Ring 1</span>
+          <button id="rotCWBtn" class="action-btn" title="Rotate Clockwise (D / Right)">Rotate Right ⟳</button>
+        </div>
+      </div>
+      <p id="levelHint" class="level-hint"></p>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

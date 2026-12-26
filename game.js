@@ -1,0 +1,743 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const moveCountEl = document.getElementById("moveCount");
+  const gemCountEl = document.getElementById("gemCount");
+  const selectedRingLabel = document.getElementById("selectedRingLabel");
+  const levelHintEl = document.getElementById("levelHint");
+  const winOverlay = document.getElementById("winOverlay");
+  const winTitle = document.getElementById("winTitle");
+  const winSubtitle = document.getElementById("winSubtitle");
+  const winMoves = document.getElementById("winMoves");
+  const nextBtn = document.getElementById("nextBtn");
+  const replayBtn = document.getElementById("replayBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const muteBtn = document.getElementById("muteBtn");
+  const rotCCWBtn = document.getElementById("rotCCWBtn");
+  const rotCWBtn = document.getElementById("rotCWBtn");
+  const levelBtns = Array.from(document.querySelectorAll(".level-btn"));
+
+  const COLORS = {
+    cyan: "#4ef2ff",
+    magenta: "#ff5ce1",
+    gold: "#ffd166",
+    white: "#ffffff",
+  };
+
+  // --- Minimal Web Audio Synthesizer ---
+  let audioCtx = null;
+  let muted = false;
+
+  function playTone(freq, duration = 0.08, type = "sine", gainVal = 0.08) {
+    if (muted) return;
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function playRotateSound(dir) {
+    playTone(dir > 0 ? 320 : 270, 0.06, "triangle", 0.06);
+  }
+
+  function playWinSound() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      setTimeout(() => playTone(f, 0.22, "sine", 0.09), idx * 90);
+    });
+  }
+
+  // --- Exactly 3 Playable Levels ---
+  // Each level is designed around a solved state at rotation = 0 for all rings,
+  // then scrambled with initialRotations.
+  const LEVELS = [
+    {
+      name: "Harmonic Alignment",
+      sectors: 6,
+      hint: "Level 1: Align the two rings so both outer beams deflect into the matching core gems.",
+      emitters: [
+        { pos: "outer", sector: 0, dir: "in", color: "cyan" },
+        { pos: "outer", sector: 3, dir: "in", color: "magenta" },
+      ],
+      targets: [
+        { pos: "core", sector: 1, color: "cyan" },
+        { pos: "core", sector: 4, color: "magenta" },
+      ],
+      rings: [
+        {
+          // Ring 0 (inner)
+          initialRotation: 4,
+          elements: {
+            0: { type: "block" },
+            3: { type: "block" },
+          },
+        },
+        {
+          // Ring 1 (outer)
+          initialRotation: 2,
+          elements: {
+            0: { type: "mirrorCW" },
+            1: { type: "mirrorCW" },
+            3: { type: "mirrorCW" },
+            4: { type: "mirrorCW" },
+          },
+        },
+      ],
+    },
+    {
+      name: "Prismatic Split",
+      sectors: 8,
+      hint: "Level 2: Use the prismatic splitter on the outer ring to feed two cyan gems, and route magenta around the baffle.",
+      emitters: [
+        { pos: "outer", sector: 0, dir: "in", color: "cyan" },
+        { pos: "outer", sector: 4, dir: "in", color: "magenta" },
+      ],
+      targets: [
+        { pos: "core", sector: 1, color: "cyan" },
+        { pos: "core", sector: 7, color: "cyan" },
+        { pos: "core", sector: 5, color: "magenta" },
+      ],
+      rings: [
+        {
+          // Ring 0 (inner)
+          initialRotation: 3,
+          elements: {
+            4: { type: "block" },
+            5: { type: "pass" },
+          },
+        },
+        {
+          // Ring 1 (middle)
+          initialRotation: 5,
+          elements: {
+            1: { type: "mirrorCW" },
+            7: { type: "mirrorCCW" },
+            4: { type: "mirrorCW" },
+            5: { type: "mirrorCW" },
+          },
+        },
+        {
+          // Ring 2 (outer)
+          initialRotation: 2,
+          elements: {
+            0: { type: "split" },
+            1: { type: "mirrorCW" },
+            7: { type: "mirrorCCW" },
+          },
+        },
+      ],
+    },
+    {
+      name: "Kaleido Core",
+      sectors: 12,
+      hint: "Level 3: Combine chromatic lenses, splitters, and mirrors across all 3 rings to ignite all 4 receptors.",
+      emitters: [
+        { pos: "outer", sector: 0, dir: "in", color: "white" },
+        { pos: "outer", sector: 6, dir: "in", color: "magenta" },
+      ],
+      targets: [
+        { pos: "core", sector: 1, color: "cyan" },
+        { pos: "core", sector: 11, color: "gold" },
+        { pos: "core", sector: 7, color: "magenta" },
+        { pos: "core", sector: 5, color: "magenta" },
+      ],
+      rings: [
+        {
+          // Ring 0 (inner)
+          initialRotation: 7,
+          elements: {
+            0: { type: "block" },
+            1: { type: "tint", color: "cyan" },
+            11: { type: "tint", color: "gold" },
+            6: { type: "block" },
+          },
+        },
+        {
+          // Ring 1 (middle)
+          initialRotation: 4,
+          elements: {
+            1: { type: "mirrorCW" },
+            11: { type: "mirrorCCW" },
+            5: { type: "mirrorCCW" },
+            7: { type: "mirrorCW" },
+          },
+        },
+        {
+          // Ring 2 (outer)
+          initialRotation: 9,
+          elements: {
+            0: { type: "split" },
+            1: { type: "mirrorCW" },
+            11: { type: "mirrorCCW" },
+            6: { type: "split" },
+            5: { type: "mirrorCCW" },
+            7: { type: "mirrorCW" },
+          },
+        },
+      ],
+    },
+  ];
+
+  // --- Game State ---
+  let currentLevelIdx = 0;
+  let moves = 0;
+  let selectedRing = 0;
+  let ringStates = []; // { rotation: int, visualAngle: float }
+  let completedLevels = new Set();
+  let levelWon = false;
+  let beams = []; // Computed ray segments for rendering
+  let litTargets = new Set();
+  let pulseTime = 0;
+
+  function mod(n, m) {
+    return ((n % m) + m) % m;
+  }
+
+  function loadLevel(idx) {
+    currentLevelIdx = idx;
+    const lvl = LEVELS[idx];
+    moves = 0;
+    levelWon = false;
+    selectedRing = 0;
+    ringStates = lvl.rings.map((r) => ({
+      rotation: r.initialRotation,
+      visualAngle: (r.initialRotation * Math.PI * 2) / lvl.sectors,
+    }));
+
+    winOverlay.classList.add("hidden");
+    levelHintEl.textContent = lvl.hint;
+    updateLevelButtons();
+    recomputeRays();
+    updateHUD();
+  }
+
+  function updateLevelButtons() {
+    levelBtns.forEach((btn, idx) => {
+      btn.classList.toggle("active", idx === currentLevelIdx);
+      btn.classList.toggle("completed", completedLevels.has(idx));
+    });
+  }
+
+  function updateHUD() {
+    const lvl = LEVELS[currentLevelIdx];
+    moveCountEl.textContent = String(moves);
+    gemCountEl.textContent = `${litTargets.size} / ${lvl.targets.length}`;
+    selectedRingLabel.textContent = `Ring ${selectedRing + 1}`;
+  }
+
+  function rotateRing(ringIdx, delta) {
+    if (levelWon) return;
+    const lvl = LEVELS[currentLevelIdx];
+    if (ringIdx < 0 || ringIdx >= lvl.rings.length) return;
+    ringStates[ringIdx].rotation = mod(ringStates[ringIdx].rotation + delta, lvl.sectors);
+    moves += 1;
+    playRotateSound(delta);
+    recomputeRays();
+    updateHUD();
+    checkWin();
+  }
+
+  function checkWin() {
+    const lvl = LEVELS[currentLevelIdx];
+    if (litTargets.size === lvl.targets.length && !levelWon) {
+      levelWon = true;
+      completedLevels.add(currentLevelIdx);
+      updateLevelButtons();
+      playWinSound();
+
+      winMoves.textContent = String(moves);
+      if (currentLevelIdx < LEVELS.length - 1) {
+        winTitle.textContent = `Level ${currentLevelIdx + 1} Complete`;
+        winSubtitle.textContent = `${lvl.name} — All kaleidoscope receptors aligned.`;
+        nextBtn.textContent = "Next Level";
+        nextBtn.style.display = "inline-block";
+      } else {
+        winTitle.textContent = "All 3 Levels Complete!";
+        winSubtitle.textContent = "You mastered the Kaleido Gyroscope.";
+        nextBtn.textContent = "Play From Level 1";
+        nextBtn.style.display = "inline-block";
+      }
+      setTimeout(() => {
+        winOverlay.classList.remove("hidden");
+      }, 280);
+    }
+  }
+
+  // --- Discrete Sector-Grid Ray Tracer ---
+  function getElementAt(ringIdx, worldSector) {
+    const lvl = LEVELS[currentLevelIdx];
+    const rot = ringStates[ringIdx].rotation;
+    const localSector = mod(worldSector - rot, lvl.sectors);
+    return lvl.rings[ringIdx].elements[localSector] || null;
+  }
+
+  function recomputeRays() {
+    const lvl = LEVELS[currentLevelIdx];
+    beams = [];
+    litTargets = new Set();
+
+    const queue = [];
+    const visited = new Set();
+
+    lvl.emitters.forEach((em) => {
+      const startRing = em.pos === "outer" ? lvl.rings.length - 1 : 0;
+      queue.push({
+        fromPos: em.pos,
+        ring: startRing,
+        sector: em.sector,
+        dir: em.dir,
+        color: em.color,
+      });
+    });
+
+    let safety = 0;
+    while (queue.length > 0 && safety < 250) {
+      safety++;
+      const ray = queue.shift();
+      const key = `${ray.ring}:${ray.sector}:${ray.dir}:${ray.color}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+
+      // Record visual segment entering this cell
+      beams.push({
+        fromPos: ray.fromPos,
+        ring: ray.ring,
+        sector: ray.sector,
+        dir: ray.dir,
+        color: ray.color,
+      });
+
+      const el = getElementAt(ray.ring, ray.sector);
+      let nextDirs = [];
+      let nextColor = ray.color;
+
+      if (!el || el.type === "pass") {
+        nextDirs = [ray.dir];
+      } else if (el.type === "block") {
+        nextDirs = [];
+      } else if (el.type === "tint") {
+        nextColor = el.color;
+        nextDirs = [ray.dir];
+      } else if (el.type === "mirrorCW") {
+        if (ray.dir === "in") nextDirs = ["cw"];
+        else if (ray.dir === "cw") nextDirs = ["in"];
+        else if (ray.dir === "out") nextDirs = ["ccw"];
+        else if (ray.dir === "ccw") nextDirs = ["out"];
+      } else if (el.type === "mirrorCCW") {
+        if (ray.dir === "in") nextDirs = ["ccw"];
+        else if (ray.dir === "ccw") nextDirs = ["in"];
+        else if (ray.dir === "out") nextDirs = ["cw"];
+        else if (ray.dir === "cw") nextDirs = ["out"];
+      } else if (el.type === "split") {
+        if (ray.dir === "in" || ray.dir === "out") {
+          nextDirs = ["cw", "ccw"];
+        } else {
+          nextDirs = [ray.dir];
+        }
+      }
+
+      for (const nd of nextDirs) {
+        let nr = ray.ring;
+        let ns = ray.sector;
+        let fromPos = `ring:${ray.ring}`;
+
+        if (nd === "in") nr -= 1;
+        else if (nd === "out") nr += 1;
+        else if (nd === "cw") ns = mod(ns + 1, lvl.sectors);
+        else if (nd === "ccw") ns = mod(ns - 1, lvl.sectors);
+
+        if (nr < 0) {
+          // Hit Core
+          beams.push({
+            fromPos: `ring:${ray.ring}`,
+            toPos: "core",
+            sector: ns,
+            color: nextColor,
+          });
+          lvl.targets.forEach((t, idx) => {
+            if (t.pos === "core" && t.sector === ns && (t.color === "any" || t.color === nextColor)) {
+              litTargets.add(idx);
+            }
+          });
+        } else if (nr >= lvl.rings.length) {
+          // Hit Outer Frame
+          beams.push({
+            fromPos: `ring:${ray.ring}`,
+            toPos: "outer",
+            sector: ns,
+            color: nextColor,
+          });
+          lvl.targets.forEach((t, idx) => {
+            if (t.pos === "outer" && t.sector === ns && (t.color === "any" || t.color === nextColor)) {
+              litTargets.add(idx);
+            }
+          });
+        } else {
+          queue.push({
+            fromPos,
+            ring: nr,
+            sector: ns,
+            dir: nd,
+            color: nextColor,
+          });
+        }
+      }
+    }
+  }
+
+  // --- Geometry Helpers ---
+  function getRingRadii(lvl) {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const maxR = Math.min(cx, cy) - 56;
+    const coreR = 76;
+    const ringCount = lvl.rings.length;
+    const step = (maxR - coreR) / ringCount;
+    const radii = [];
+    for (let i = 0; i < ringCount; i++) {
+      const inner = coreR + i * step + 5;
+      const outer = coreR + (i + 1) * step - 5;
+      radii.push({ inner, outer, mid: (inner + outer) / 2 });
+    }
+    return { cx, cy, coreR, maxR, radii };
+  }
+
+  function sectorAngle(sector, sectors) {
+    return (sector * Math.PI * 2) / sectors - Math.PI / 2;
+  }
+
+  function polarToXY(cx, cy, r, angle) {
+    return {
+      x: cx + Math.cos(angle) * r,
+      y: cy + Math.sin(angle) * r,
+    };
+  }
+
+  // --- Rendering ---
+  function draw(timestamp) {
+    pulseTime = timestamp * 0.003;
+    const lvl = LEVELS[currentLevelIdx];
+    const { cx, cy, coreR, maxR, radii } = getRingRadii(lvl);
+
+    // Smoothly interpolate visualAngle toward target rotation
+    ringStates.forEach((rs) => {
+      const targetAngle = (rs.rotation * Math.PI * 2) / lvl.sectors;
+      let diff = targetAngle - rs.visualAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      rs.visualAngle += diff * 0.22;
+    });
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Background subtle radial grid
+    ctx.save();
+    ctx.strokeStyle = "rgba(130, 170, 255, 0.08)";
+    ctx.lineWidth = 1;
+    for (let s = 0; s < lvl.sectors; s++) {
+      const a = sectorAngle(s, lvl.sectors);
+      const p1 = polarToXY(cx, cy, coreR, a);
+      const p2 = polarToXY(cx, cy, maxR + 24, a);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Draw Rings
+    lvl.rings.forEach((ring, rIdx) => {
+      const { inner, outer, mid } = radii[rIdx];
+      const isSelected = rIdx === selectedRing;
+      const rotAngle = ringStates[rIdx].visualAngle;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, outer, 0, Math.PI * 2);
+      ctx.arc(cx, cy, inner, 0, Math.PI * 2, true);
+      ctx.fillStyle = isSelected ? "rgba(78, 242, 255, 0.09)" : "rgba(255, 255, 255, 0.03)";
+      ctx.fill();
+
+      ctx.lineWidth = isSelected ? 2.5 : 1.2;
+      ctx.strokeStyle = isSelected ? "rgba(78, 242, 255, 0.75)" : "rgba(130, 170, 255, 0.25)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, outer, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, inner, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Draw sector dividers on ring
+      for (let s = 0; s < lvl.sectors; s++) {
+        const a = sectorAngle(s + 0.5, lvl.sectors) + rotAngle;
+        const p1 = polarToXY(cx, cy, inner, a);
+        const p2 = polarToXY(cx, cy, outer, a);
+        ctx.strokeStyle = "rgba(130, 170, 255, 0.14)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
+
+      // Draw ring elements
+      Object.entries(ring.elements).forEach(([localSecStr, el]) => {
+        const localSec = Number(localSecStr);
+        const a = sectorAngle(localSec, lvl.sectors) + rotAngle;
+        const pos = polarToXY(cx, cy, mid, a);
+        drawElement(pos.x, pos.y, a, el);
+      });
+      ctx.restore();
+    });
+
+    // Draw Core & Outer Frame
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreR - 4, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(14, 20, 42, 0.95)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255, 209, 102, 0.45)";
+    ctx.stroke();
+    ctx.restore();
+
+    // Draw Light Beams (additive glow)
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    beams.forEach((b) => {
+      const col = COLORS[b.color] || "#ffffff";
+      let p1, p2;
+      const a = sectorAngle(b.sector, lvl.sectors);
+
+      if (b.toPos === "core") {
+        p1 = polarToXY(cx, cy, radii[0].mid, a);
+        p2 = polarToXY(cx, cy, coreR - 18, a);
+      } else if (b.toPos === "outer") {
+        p1 = polarToXY(cx, cy, radii[lvl.rings.length - 1].mid, a);
+        p2 = polarToXY(cx, cy, maxR + 22, a);
+      } else {
+        const rMid = radii[b.ring].mid;
+        p2 = polarToXY(cx, cy, rMid, a);
+        if (b.fromPos === "outer") {
+          p1 = polarToXY(cx, cy, maxR + 22, a);
+        } else if (b.fromPos === "core") {
+          p1 = polarToXY(cx, cy, coreR - 18, a);
+        } else {
+          const prevRing = Number(b.fromPos.split(":")[1]);
+          if (prevRing !== b.ring) {
+            p1 = polarToXY(cx, cy, radii[prevRing].mid, a);
+          } else {
+            const prevSec = b.dir === "cw" ? mod(b.sector - 1, lvl.sectors) : mod(b.sector + 1, lvl.sectors);
+            const prevA = sectorAngle(prevSec, lvl.sectors);
+            p1 = polarToXY(cx, cy, rMid, prevA);
+          }
+        }
+      }
+
+      ctx.strokeStyle = col;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    // Draw Emitters
+    lvl.emitters.forEach((em) => {
+      const a = sectorAngle(em.sector, lvl.sectors);
+      const r = em.pos === "outer" ? maxR + 22 : coreR - 18;
+      const p = polarToXY(cx, cy, r, a);
+      const col = COLORS[em.color];
+
+      ctx.save();
+      ctx.fillStyle = col;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Draw Target Receptors (Gems)
+    lvl.targets.forEach((t, idx) => {
+      const a = sectorAngle(t.sector, lvl.sectors);
+      const r = t.pos === "core" ? coreR - 22 : maxR + 22;
+      const p = polarToXY(cx, cy, r, a);
+      const col = COLORS[t.color] || "#ffffff";
+      const isLit = litTargets.has(idx);
+      const scale = isLit ? 1 + Math.sin(pulseTime * 2) * 0.1 : 1;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(a + Math.PI / 4);
+      ctx.scale(scale, scale);
+
+      ctx.beginPath();
+      ctx.rect(-10, -10, 20, 20);
+      ctx.fillStyle = isLit ? col : "rgba(15, 20, 38, 0.9)";
+      ctx.shadowColor = col;
+      ctx.shadowBlur = isLit ? 20 : 0;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = col;
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  function drawElement(x, y, angle, el) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    if (el.type === "block") {
+      ctx.fillStyle = "#5c4a2e";
+      ctx.strokeStyle = "#d4af37";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.rect(-12, -8, 24, 16);
+      ctx.fill();
+      ctx.stroke();
+    } else if (el.type === "mirrorCW" || el.type === "mirrorCCW") {
+      const tilt = el.type === "mirrorCW" ? Math.PI / 4 : -Math.PI / 4;
+      ctx.rotate(tilt);
+      ctx.strokeStyle = "#b8ecff";
+      ctx.shadowColor = "#4ef2ff";
+      ctx.shadowBlur = 8;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-14, 0);
+      ctx.lineTo(14, 0);
+      ctx.stroke();
+    } else if (el.type === "split") {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(12, 9);
+      ctx.lineTo(-12, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (el.type === "tint") {
+      const col = COLORS[el.color];
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // --- Input Handling ---
+  canvas.addEventListener("click", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
+
+    const lvl = LEVELS[currentLevelIdx];
+    const { cx, cy, radii } = getRingRadii(lvl);
+    const dist = Math.hypot(mx - cx, my - cy);
+
+    for (let i = 0; i < radii.length; i++) {
+      if (dist >= radii[i].inner && dist <= radii[i].outer) {
+        if (selectedRing === i) {
+          // Clicking already-selected ring rotates it clockwise
+          rotateRing(i, 1);
+        } else {
+          selectedRing = i;
+          updateHUD();
+        }
+        return;
+      }
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    const lvl = LEVELS[currentLevelIdx];
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+      e.preventDefault();
+      rotateRing(selectedRing, -1);
+    } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+      e.preventDefault();
+      rotateRing(selectedRing, 1);
+    } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+      e.preventDefault();
+      selectedRing = Math.min(lvl.rings.length - 1, selectedRing + 1);
+      updateHUD();
+    } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+      e.preventDefault();
+      selectedRing = Math.max(0, selectedRing - 1);
+      updateHUD();
+    } else if (["1", "2", "3"].includes(e.key)) {
+      const idx = Number(e.key) - 1;
+      if (idx < lvl.rings.length) {
+        selectedRing = idx;
+        updateHUD();
+      }
+    } else if (e.key === "r" || e.key === "R") {
+      loadLevel(currentLevelIdx);
+    }
+  });
+
+  rotCCWBtn.addEventListener("click", () => rotateRing(selectedRing, -1));
+  rotCWBtn.addEventListener("click", () => rotateRing(selectedRing, 1));
+  resetBtn.addEventListener("click", () => loadLevel(currentLevelIdx));
+  replayBtn.addEventListener("click", () => loadLevel(currentLevelIdx));
+  nextBtn.addEventListener("click", () => {
+    const nextIdx = (currentLevelIdx + 1) % LEVELS.length;
+    loadLevel(nextIdx);
+  });
+
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? "🔇" : "🔊";
+  });
+
+  levelBtns.forEach((btn, idx) => {
+    btn.addEventListener("click", () => loadLevel(idx));
+  });
+
+  // Start Game
+  loadLevel(0);
+  requestAnimationFrame(draw);
+})();
