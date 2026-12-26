@@ -112,6 +112,13 @@ body {
   color: var(--accent-gold);
 }
 
+.level-btn.locked,
+.level-select-card.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+
 .hud-stats {
   display: flex;
   align-items: center;

@@ -247,6 +247,7 @@
   let selectedRing = 0;
   let ringStates = []; // { rotation: int, visualAngle: float, elements: {} }
   let completedLevels = new Set();
+  let unlockedLevels = new Set([0]);
   let beams = []; // Computed ray segments for rendering
   let litTargets = new Set();
   let pulseTime = 0;
@@ -319,9 +320,24 @@
   }
 
   function updateLevelButtons() {
+    const labels = ["L1 Easy", "L2 Medium", "L3 Hard"];
+    const cardLabels = ["Level 1 · Easy", "Level 2 · Medium", "Level 3 · Hard"];
     levelBtns.forEach((btn, idx) => {
+      const unlocked = unlockedLevels.has(idx);
+      btn.disabled = !unlocked;
+      btn.classList.toggle("locked", !unlocked);
       btn.classList.toggle("active", idx === currentLevelIdx);
       btn.classList.toggle("completed", completedLevels.has(idx));
+      btn.textContent = unlocked ? labels[idx] : `${labels[idx]} 🔒`;
+    });
+    levelSelectCards.forEach((card, idx) => {
+      const unlocked = unlockedLevels.has(idx);
+      card.disabled = !unlocked;
+      card.classList.toggle("locked", !unlocked);
+      const numEl = card.querySelector(".ls-num");
+      if (numEl) {
+        numEl.textContent = unlocked ? cardLabels[idx] : `${cardLabels[idx]} 🔒`;
+      }
     });
   }
 
@@ -405,6 +421,9 @@
     const { stabilityPct } = computePlatformStability();
     if (litTargets.size === lvl.targets.length && stabilityPct >= 75) {
       completedLevels.add(currentLevelIdx);
+      if (currentLevelIdx + 1 < LEVELS.length) {
+        unlockedLevels.add(currentLevelIdx + 1);
+      }
       updateLevelButtons();
       playWinSound();
 
@@ -1456,6 +1475,7 @@
   levelSelectCards.forEach((card) => {
     card.addEventListener("click", () => {
       const idx = Number(card.dataset.level);
+      if (!unlockedLevels.has(idx)) return;
       loadLevel(idx);
       setState("gameplay");
     });
@@ -1463,6 +1483,7 @@
 
   levelBtns.forEach((btn, idx) => {
     btn.addEventListener("click", () => {
+      if (!unlockedLevels.has(idx)) return;
       loadLevel(idx);
       setState("gameplay");
     });
