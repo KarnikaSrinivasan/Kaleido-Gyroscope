@@ -278,8 +278,8 @@
       hudEl: null,
     },
     {
-      title: "Stability Meter",
-      body: "Shows how balanced the tilting platforms are. Reach ≥ 75% stability to lock in resonance.",
+      title: "Stability, Angle & Jolts",
+      body: "Angle shows ring rotation; Stability (%) shows platform balance. Watch for ◀ JOLT ▶ warnings and reach ≥ 75% stability.",
       hudEl: () => stabilityDisplayEl.closest(".stat"),
     },
     {
