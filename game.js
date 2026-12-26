@@ -106,33 +106,28 @@
       name: "Harmonic Alignment",
       sectors: 6,
       maxMoves: 12,
-      joltConfig: { intervalMs: 9000, warnMs: 1800, strength: 8 },
-      hint: "Level 1: Align the two rings so both outer beams deflect into the matching core gems.",
+      joltConfig: { intervalMs: 12000, warnMs: 2000, strength: 5 },
+      hint: "Level 1 (Easy): Rotate Ring 2 once (A / ←) to align the symmetry axis, light the blue node, and stabilize the platform.",
       emitters: [
         { pos: "outer", sector: 0, dir: "in", color: "blue" },
-        { pos: "outer", sector: 3, dir: "in", color: "red" },
       ],
       targets: [
         { pos: "core", sector: 1, color: "blue" },
-        { pos: "core", sector: 4, color: "red" },
       ],
       rings: [
         {
-          // Ring 0 (inner)
-          initialRotation: 4,
+          // Ring 0 (inner) - starts aligned on symmetry axis
+          initialRotation: 0,
           elements: {
             0: { type: "block" },
-            3: { type: "block" },
           },
         },
         {
-          // Ring 1 (outer)
-          initialRotation: 2,
+          // Ring 1 (outer) - 1 step from alignment
+          initialRotation: 1,
           elements: {
             0: { type: "mirrorCW" },
             1: { type: "mirrorCW" },
-            3: { type: "mirrorCW" },
-            4: { type: "mirrorCW" },
           },
         },
       ],
