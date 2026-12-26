@@ -21,6 +21,7 @@
   const winMoves = document.getElementById("winMoves");
   const nextBtn = document.getElementById("nextBtn");
   const replayBtn = document.getElementById("replayBtn");
+  const winMenuBtn = document.getElementById("winMenuBtn");
   const resetBtn = document.getElementById("resetBtn");
   const muteBtn = document.getElementById("muteBtn");
   const pauseBtn = document.getElementById("pauseBtn");
@@ -241,6 +242,8 @@
   let gameState = "menu";
   let currentLevelIdx = 0;
   let moves = 0;
+  let failures = 0;
+  const MAX_FAILURES = 3;
   let selectedRing = 0;
   let ringStates = []; // { rotation: int, visualAngle: float, elements: {} }
   let completedLevels = new Set();
@@ -259,7 +262,7 @@
   let joltTiltOffset = 0;
   let lastFrameTime = 0;
 
-  function showWarning(msg) {
+  function showWarning(msg, countAsFailure = false) {
     warningBanner.textContent = `⚠ ${msg}`;
     warningBanner.classList.remove("hidden");
     playTone(180, 0.14, "sawtooth", 0.07);
@@ -267,6 +270,12 @@
     warningTimer = setTimeout(() => {
       warningBanner.classList.add("hidden");
     }, 2400);
+    if (countAsFailure && gameState === "gameplay") {
+      failures += 1;
+      if (failures >= MAX_FAILURES) {
+        setState("gameover");
+      }
+    }
   }
 
   function mod(n, m) {
@@ -393,7 +402,8 @@
 
   function checkWinOrGameOver() {
     const lvl = LEVELS[currentLevelIdx];
-    if (litTargets.size === lvl.targets.length) {
+    const { stabilityPct } = computePlatformStability();
+    if (litTargets.size === lvl.targets.length && stabilityPct >= 75) {
       completedLevels.add(currentLevelIdx);
       updateLevelButtons();
       playWinSound();
@@ -401,7 +411,7 @@
       winMoves.textContent = String(moves);
       if (currentLevelIdx < LEVELS.length - 1) {
         winTitle.textContent = `Level ${currentLevelIdx + 1} Complete`;
-        winSubtitle.textContent = `${lvl.name} — All kaleidoscope receptors aligned.`;
+        winSubtitle.textContent = `${lvl.name} — All nodes charged & platform stabilized (${stabilityPct}%).`;
         nextBtn.textContent = "Next Level";
         nextBtn.style.display = "inline-block";
       } else {
@@ -413,7 +423,7 @@
       setTimeout(() => {
         setState("victory");
       }, 280);
-    } else if (moves >= lvl.maxMoves) {
+    } else if (moves >= lvl.maxMoves || failures >= MAX_FAILURES) {
       setState("gameover");
     }
   }
@@ -1261,7 +1271,7 @@
       if (movedDist > 8 && destSector !== null && destSector !== draggingNode.node.sector) {
         const conflict = checkNodePlacement(draggingNode.targetIdx, destSector);
         if (conflict) {
-          showWarning(conflict);
+          showWarning(conflict, true);
         } else {
           draggingNode.node.sector = destSector;
           playTone(520, 0.07, "sine", 0.07);
@@ -1284,7 +1294,7 @@
         (hr !== draggingShard.ringIdx || hs !== draggingShard.localSector)
       ) {
         if (ringStates[hr].elements[hs]) {
-          showWarning("Collision: That ring slot already holds a symmetry shard.");
+          showWarning("Rail Conflict: That ring slot already holds a symmetry shard.", true);
         } else {
           delete ringStates[draggingShard.ringIdx].elements[draggingShard.localSector];
           ringStates[hr].elements[hs] = draggingShard.el;
@@ -1386,6 +1396,7 @@
     loadLevel(currentLevelIdx);
     setState("gameplay");
   });
+  winMenuBtn.addEventListener("click", () => setState("menu"));
   nextBtn.addEventListener("click", () => {
     const nextIdx = (currentLevelIdx + 1) % LEVELS.length;
     loadLevel(nextIdx);
