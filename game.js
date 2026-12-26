@@ -614,10 +614,10 @@
         stabilityPct >= 75
       ) {
         playWinSound();
-        winTitle.textContent = "Tutorial Complete!";
+        winTitle.textContent = "Tutorial Completed!";
         winSubtitle.textContent = "You're ready for Level 1 (Easy).";
         winMoves.textContent = String(moves);
-        nextBtn.textContent = "Start Level 1";
+        nextBtn.textContent = "Play Level 1";
         nextBtn.style.display = "inline-block";
         setTimeout(() => setState("victory"), 280);
       }
