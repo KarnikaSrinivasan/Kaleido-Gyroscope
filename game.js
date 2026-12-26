@@ -37,6 +37,7 @@
   const completedLevelSelectBtn = document.getElementById("completedLevelSelectBtn");
   const completedMenuBtn = document.getElementById("completedMenuBtn");
   const playBtn = document.getElementById("playBtn");
+  const tutorialBtn = document.getElementById("tutorialBtn");
   const levelSelectBtn = document.getElementById("levelSelectBtn");
   const instructionsBtn = document.getElementById("instructionsBtn");
   const menuSoundBtn = document.getElementById("menuSoundBtn");
@@ -248,7 +249,26 @@
   let ringStates = []; // { rotation: int, visualAngle: float, elements: {} }
   let completedLevels = new Set();
   let unlockedLevels = new Set([0]);
-  let tutorialProgress = { shardInteracted: false, ringRotated: false };
+  let isTutorialMode = false;
+  let tutorialTasks = { ringRotated: false, shardRotated: false };
+
+  const TUTORIAL_LEVEL = {
+    name: "Interactive Tutorial",
+    sectors: 6,
+    maxMoves: 99,
+    joltConfig: null,
+    hint: "Tutorial: Complete each interactive task below.",
+    emitters: [{ pos: "outer", sector: 0, dir: "in", color: "blue" }],
+    targets: [{ pos: "core", sector: 1, color: "blue" }],
+    rings: [
+      { initialRotation: 0, elements: { 0: { type: "block" } } },
+      { initialRotation: 1, elements: { 0: { type: "mirrorCCW" }, 1: { type: "mirrorCW" } } },
+    ],
+  };
+
+  function activeLevel() {
+    return isTutorialMode ? TUTORIAL_LEVEL : LEVELS[currentLevelIdx];
+  }
   let beams = []; // Computed ray segments for rendering
   let litTargets = new Set();
   let pulseTime = 0;
@@ -296,16 +316,39 @@
     });
   }
 
+  function loadTutorial() {
+    isTutorialMode = true;
+    moves = 0;
+    failures = 0;
+    selectedRing = 1;
+    selectedShard = { ringIdx: 1, localSector: 0 };
+    draggingShard = null;
+    draggingNode = null;
+    tutorialTasks = { ringRotated: false, shardRotated: false };
+    joltTimerMs = 0;
+    joltWarnActive = false;
+    joltTiltOffset = 0;
+    ringStates = TUTORIAL_LEVEL.rings.map((r) => ({
+      rotation: r.initialRotation,
+      visualAngle: (r.initialRotation * Math.PI * 2) / TUTORIAL_LEVEL.sectors,
+      elements: JSON.parse(JSON.stringify(r.elements)),
+    }));
+    updateLevelButtons();
+    recomputeRays();
+    updateHUD();
+  }
+
   function loadLevel(idx) {
+    isTutorialMode = false;
     currentLevelIdx = idx;
     const lvl = LEVELS[idx];
     lvl.targets = enforceUniqueRailCharges(lvl);
     moves = 0;
+    failures = 0;
     selectedRing = 0;
     selectedShard = null;
     draggingShard = null;
     draggingNode = null;
-    tutorialProgress = { shardInteracted: false, ringRotated: false };
     joltTimerMs = 0;
     nextJoltIntervalMs = lvl.joltConfig ? lvl.joltConfig.intervalMs : 9000;
     joltWarnActive = false;
@@ -367,12 +410,12 @@
   }
 
   function updateHUD() {
-    const lvl = LEVELS[currentLevelIdx];
+    const lvl = activeLevel();
     const deg = Math.round((ringStates[selectedRing].rotation * 360) / lvl.sectors);
     const { stabilityPct, platformTiltDeg } = computePlatformStability();
     const stabilityColor = stabilityPct >= 75 ? "#38e59b" : stabilityPct >= 45 ? "#ffd166" : "#ff4d6d";
 
-    levelDisplayEl.textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
+    levelDisplayEl.textContent = isTutorialMode ? "Tutorial" : `${currentLevelIdx + 1} / ${LEVELS.length}`;
     angleDisplayEl.textContent = `${deg}°`;
     stabilityDisplayEl.textContent = `${stabilityPct}%`;
     stabilityDisplayEl.style.color = stabilityColor;
@@ -407,21 +450,23 @@
     gemCountEl.textContent = `${litTargets.size} / ${lvl.targets.length}`;
     selectedRingLabel.textContent = `Ring ${selectedRing + 1}`;
 
-    if (currentLevelIdx === 0) {
-      const o1 = tutorialProgress.shardInteracted ? "✓" : "○";
-      const o2 = tutorialProgress.ringRotated ? "✓" : "○";
-      const o3 = litTargets.size === lvl.targets.length && stabilityPct >= 75 ? "✓" : "○";
-      levelHintEl.textContent = `Tutorial: [${o1}] Select/Move Shard (W/S or Drag; 1 node/rail) · [${o2}] Rotate Ring (A/D or Click) · [${o3}] Stabilize (≥75%)`;
+    if (isTutorialMode) {
+      const t1 = tutorialTasks.ringRotated ? "✓" : "○";
+      const t2 = tutorialTasks.shardRotated ? "✓" : "○";
+      const t3 = litTargets.size === lvl.targets.length && stabilityPct >= 75 ? "✓" : "○";
+      levelHintEl.textContent = `Interactive Tutorial: [${t1}] Rotate Ring (A/D) · [${t2}] Rotate Shard (Space/E) · [${t3}] Light Node & Stabilize (≥75%)`;
+    } else {
+      levelHintEl.textContent = lvl.hint;
     }
   }
 
   function rotateRing(ringIdx, delta) {
     if (gameState !== "gameplay") return;
-    const lvl = LEVELS[currentLevelIdx];
+    const lvl = activeLevel();
     if (ringIdx < 0 || ringIdx >= lvl.rings.length) return;
     ringStates[ringIdx].rotation = mod(ringStates[ringIdx].rotation + delta, lvl.sectors);
     moves += 1;
-    if (currentLevelIdx === 0) tutorialProgress.ringRotated = true;
+    if (isTutorialMode) tutorialTasks.ringRotated = true;
     playRotateSound(delta);
     recomputeRays();
     updateHUD();
@@ -429,13 +474,28 @@
   }
 
   function checkWinOrGameOver() {
-    const lvl = LEVELS[currentLevelIdx];
+    const lvl = activeLevel();
     const { stabilityPct } = computePlatformStability();
-    const tutorialDone =
-      currentLevelIdx !== 0 || (tutorialProgress.shardInteracted && tutorialProgress.ringRotated);
+    if (isTutorialMode) {
+      if (
+        tutorialTasks.ringRotated &&
+        tutorialTasks.shardRotated &&
+        litTargets.size === lvl.targets.length &&
+        stabilityPct >= 75
+      ) {
+        playWinSound();
+        winTitle.textContent = "Tutorial Complete!";
+        winSubtitle.textContent = "You're ready for Level 1 (Easy).";
+        winMoves.textContent = String(moves);
+        nextBtn.textContent = "Start Level 1";
+        nextBtn.style.display = "inline-block";
+        setTimeout(() => setState("victory"), 280);
+      }
+      return;
+    }
     const symmetryAligned =
       currentLevelIdx === 0 || ringStates.every((rs) => rs.rotation === 0);
-    if (litTargets.size === lvl.targets.length && stabilityPct >= 75 && tutorialDone && symmetryAligned) {
+    if (litTargets.size === lvl.targets.length && stabilityPct >= 75 && symmetryAligned) {
       completedLevels.add(currentLevelIdx);
       if (currentLevelIdx + 1 < LEVELS.length) {
         unlockedLevels.add(currentLevelIdx + 1);
@@ -1192,6 +1252,7 @@
     else if (el.type === "mirrorCCW") el.type = "mirrorCW";
     else return;
 
+    if (isTutorialMode) tutorialTasks.shardRotated = true;
     playRotateSound(1);
     recomputeRays();
     updateHUD();
@@ -1446,7 +1507,7 @@
   });
   winMenuBtn.addEventListener("click", () => setState("menu"));
   nextBtn.addEventListener("click", () => {
-    const nextIdx = (currentLevelIdx + 1) % LEVELS.length;
+    const nextIdx = isTutorialMode ? 0 : (currentLevelIdx + 1) % LEVELS.length;
     loadLevel(nextIdx);
     setState("gameplay");
   });
@@ -1498,6 +1559,10 @@
   menuBtn.addEventListener("click", () => setState("menu"));
   playBtn.addEventListener("click", () => {
     loadLevel(currentLevelIdx);
+    setState("gameplay");
+  });
+  tutorialBtn.addEventListener("click", () => {
+    loadTutorial();
     setState("gameplay");
   });
   instructionsBtn.addEventListener("click", () => setState("instructions"));
