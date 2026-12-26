@@ -137,7 +137,7 @@
       sectors: 8,
       maxMoves: 16,
       joltConfig: { intervalMs: 6500, warnMs: 1500, strength: 14 },
-      hint: "Level 2: Use the prismatic splitter on the outer ring to feed two cyan gems, and route magenta around the baffle.",
+      hint: "Level 2 (Medium): Reposition shards & align all 3 rings to light Blue, Green, and Red nodes without rail conflicts.",
       emitters: [
         { pos: "outer", sector: 0, dir: "in", color: "blue" },
         { pos: "outer", sector: 4, dir: "in", color: "red" },
@@ -998,39 +998,46 @@
       ctx.restore();
     });
 
-    // Draw Tilting Balance Platform & Stability Zone at bottom of stage
+    // Draw Tilting Balance Platform(s) & Stability Zone at bottom of stage
     const { stabilityPct, platformTiltDeg } = computePlatformStability();
-    const platX = cx;
+    const platCount = currentLevelIdx === 0 ? 1 : currentLevelIdx === 1 ? 2 : 3;
+    const platPositions =
+      platCount === 1
+        ? [cx]
+        : platCount === 2
+        ? [cx - 130, cx + 130]
+        : [cx - 180, cx, cx + 180];
     const platY = canvas.height - 26;
     const inZone = stabilityPct >= 75;
-    ctx.save();
-    // Stability zone bar background
-    ctx.fillStyle = "rgba(16, 12, 34, 0.85)";
-    ctx.strokeStyle = "rgba(255, 209, 102, 0.35)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(platX - 110, platY - 12, 220, 24, 12);
-    ctx.fill();
-    ctx.stroke();
 
-    // Green target stability zone in center
-    ctx.fillStyle = inZone ? "rgba(56, 229, 155, 0.32)" : "rgba(56, 229, 155, 0.16)";
-    ctx.fillRect(platX - 32, platY - 9, 64, 18);
+    platPositions.forEach((platX, pIdx) => {
+      const localTilt = pIdx % 2 === 0 ? platformTiltDeg : -platformTiltDeg * 0.85;
+      ctx.save();
+      ctx.fillStyle = "rgba(16, 12, 34, 0.85)";
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(platX - 75, platY - 12, 150, 24, 12);
+      ctx.fill();
+      ctx.stroke();
 
-    // Tilting platform beam
-    ctx.translate(platX, platY);
-    ctx.rotate((platformTiltDeg * Math.PI) / 180);
-    ctx.strokeStyle = inZone ? "#38e59b" : "#ffd166";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(-70, 0);
-    ctx.lineTo(70, 0);
-    ctx.stroke();
-    ctx.fillStyle = "#4ef2ff";
-    ctx.beginPath();
-    ctx.arc(0, 0, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+      ctx.fillStyle = inZone ? "rgba(56, 229, 155, 0.32)" : "rgba(56, 229, 155, 0.16)";
+      ctx.fillRect(platX - 24, platY - 9, 48, 18);
+
+      ctx.translate(platX, platY);
+      ctx.rotate((localTilt * Math.PI) / 180);
+      ctx.strokeStyle = inZone ? "#38e59b" : "#ffd166";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-50, 0);
+      ctx.lineTo(50, 0);
+      ctx.stroke();
+      ctx.fillStyle = "#4ef2ff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
 
     // Pre-jolt warning indicator next to platform
     if (joltWarnActive && gameState === "gameplay") {
@@ -1040,7 +1047,7 @@
       ctx.textAlign = "center";
       ctx.fillText(
         joltNextDir < 0 ? "◀ JOLT" : "JOLT ▶",
-        platX + (joltNextDir < 0 ? -145 : 145),
+        cx + (joltNextDir < 0 ? -240 : 240),
         platY + 4
       );
       ctx.restore();
