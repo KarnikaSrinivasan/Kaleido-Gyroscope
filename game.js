@@ -259,6 +259,7 @@
   let coachStepIdx = -1; // 0..5 during walkthrough, -1 when done
   let ringPracticeStep = -1; // 0 = select Ring 1, 1 = select Ring 2, 2 = select Ring 3, -1 = done
   let rotatePracticeActive = false;
+  let shardPracticeActive = false;
 
   const COACH_STEPS = [
     {
@@ -313,6 +314,17 @@
       coachBody.textContent = "Use ⟲ Ring Left / Ring Right ⟳ buttons (or A / D, ← / →) to rotate Ring 2 counter-clockwise (⟲) to 0°.";
       rotCCWBtn.classList.add("hud-highlight");
       rotCWBtn.classList.add("hud-highlight");
+      coachNextBtn.style.display = "none";
+      tutorialCoachmark.classList.remove("hidden");
+      return;
+    }
+    if (shardPracticeActive) {
+      const shEl = selectedShard ? ringStates[selectedShard.ringIdx].elements[selectedShard.localSector] : null;
+      const orient = shEl ? (shEl.type === "mirrorCW" ? "/ (CW)" : "\\ (CCW)") : "";
+      coachStepLabel.textContent = "Shard Practice";
+      coachTitle.textContent = "Rotate Symmetry Shard";
+      coachBody.textContent = `Current orientation: ${orient}. Click ◈ Rotate Shard (or press Space / E) to align it to / (CW).`;
+      rotShardBtn.classList.add("hud-highlight");
       coachNextBtn.style.display = "none";
       tutorialCoachmark.classList.remove("hidden");
       return;
@@ -426,6 +438,7 @@
     coachStepIdx = 0;
     ringPracticeStep = -1;
     rotatePracticeActive = false;
+    shardPracticeActive = false;
     joltTimerMs = 0;
     joltWarnActive = false;
     joltTiltOffset = 0;
@@ -445,6 +458,7 @@
     coachStepIdx = -1;
     ringPracticeStep = -1;
     rotatePracticeActive = false;
+    shardPracticeActive = false;
     updateCoachmark();
     currentLevelIdx = idx;
     const lvl = LEVELS[idx];
@@ -576,9 +590,11 @@
       tutorialTasks.ringRotated = true;
       if (rotatePracticeActive && ringIdx === 1 && ringStates[1].rotation === 0) {
         rotatePracticeActive = false;
+        shardPracticeActive = true;
+        selectedShard = { ringIdx: 1, localSector: 0 };
         coachTitle.textContent = "✓ Target Position Reached!";
-        coachBody.textContent = "Ring 2 is now aligned at 0°. Next, rotate the shard (Space / E) to complete the tutorial!";
-        setTimeout(() => updateCoachmark(), 1800);
+        coachBody.textContent = "Ring 2 is aligned at 0°. Now let's practice rotating the symmetry shard!";
+        setTimeout(() => updateCoachmark(), 1600);
       }
     }
     playRotateSound(delta);
@@ -1366,7 +1382,15 @@
     else if (el.type === "mirrorCCW") el.type = "mirrorCW";
     else return;
 
-    if (isTutorialMode) tutorialTasks.shardRotated = true;
+    if (isTutorialMode) {
+      tutorialTasks.shardRotated = true;
+      if (shardPracticeActive && el.type === "mirrorCW") {
+        shardPracticeActive = false;
+        coachTitle.textContent = "✓ Shard Oriented (/ CW)!";
+        coachBody.textContent = "Great! The beam now deflects into the blue node.";
+        setTimeout(() => updateCoachmark(), 1600);
+      }
+    }
     playRotateSound(1);
     recomputeRays();
     updateHUD();
