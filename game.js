@@ -444,14 +444,30 @@
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Background subtle radial grid
+    // --- Stained-Glass Rose Window Backdrop ---
+    const stainedPalette = [
+      "rgba(78, 242, 255, 0.10)",
+      "rgba(255, 92, 225, 0.10)",
+      "rgba(255, 209, 102, 0.10)",
+      "rgba(120, 92, 255, 0.11)",
+      "rgba(64, 224, 168, 0.10)",
+    ];
+
+    // Outer rose-window stone/brass bezel & degree ticks
     ctx.save();
-    ctx.strokeStyle = "rgba(130, 170, 255, 0.08)";
-    ctx.lineWidth = 1;
-    for (let s = 0; s < lvl.sectors; s++) {
-      const a = sectorAngle(s, lvl.sectors);
-      const p1 = polarToXY(cx, cy, coreR, a);
-      const p2 = polarToXY(cx, cy, maxR + 24, a);
+    ctx.beginPath();
+    ctx.arc(cx, cy, maxR + 36, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255, 209, 102, 0.35)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    for (let t = 0; t < 72; t++) {
+      const ta = (t * Math.PI * 2) / 72;
+      const isMajor = t % 6 === 0;
+      const p1 = polarToXY(cx, cy, maxR + (isMajor ? 24 : 29), ta);
+      const p2 = polarToXY(cx, cy, maxR + 36, ta);
+      ctx.strokeStyle = isMajor ? "rgba(255, 209, 102, 0.65)" : "rgba(255, 209, 102, 0.22)";
+      ctx.lineWidth = isMajor ? 2 : 1;
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
@@ -459,7 +475,46 @@
     }
     ctx.restore();
 
-    // Draw Rings
+    // Stained-glass petal wedges & kaleidoscope tracery
+    ctx.save();
+    const wedgeStep = (Math.PI * 2) / lvl.sectors;
+    for (let s = 0; s < lvl.sectors; s++) {
+      const a0 = sectorAngle(s - 0.5, lvl.sectors);
+      const a1 = sectorAngle(s + 0.5, lvl.sectors);
+      const aMid = (a0 + a1) / 2;
+
+      // Colored stained-glass sector fill
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, maxR + 22, a0, a1);
+      ctx.closePath();
+      ctx.fillStyle = stainedPalette[s % stainedPalette.length];
+      ctx.fill();
+
+      // Gothic rose-window arch petal near outer rim
+      const archTip = polarToXY(cx, cy, maxR + 18, aMid);
+      const archL = polarToXY(cx, cy, maxR - 14, a0 + wedgeStep * 0.12);
+      const archR = polarToXY(cx, cy, maxR - 14, a1 - wedgeStep * 0.12);
+      ctx.beginPath();
+      ctx.moveTo(archL.x, archL.y);
+      ctx.quadraticCurveTo(archTip.x, archTip.y, archR.x, archR.y);
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.22)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Radial lead-came divider
+      const p1 = polarToXY(cx, cy, coreR, aMid);
+      const p2 = polarToXY(cx, cy, maxR + 24, aMid);
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.14)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Draw Rings with Glowing Rails & Gyroscope Gimbal Markers
     lvl.rings.forEach((ring, rIdx) => {
       const { inner, outer, mid } = radii[rIdx];
       const isSelected = rIdx === selectedRing;
@@ -469,29 +524,43 @@
       ctx.beginPath();
       ctx.arc(cx, cy, outer, 0, Math.PI * 2);
       ctx.arc(cx, cy, inner, 0, Math.PI * 2, true);
-      ctx.fillStyle = isSelected ? "rgba(78, 242, 255, 0.09)" : "rgba(255, 255, 255, 0.03)";
+      ctx.fillStyle = isSelected ? "rgba(78, 242, 255, 0.11)" : "rgba(255, 255, 255, 0.03)";
       ctx.fill();
 
-      ctx.lineWidth = isSelected ? 2.5 : 1.2;
-      ctx.strokeStyle = isSelected ? "rgba(78, 242, 255, 0.75)" : "rgba(130, 170, 255, 0.25)";
+      // Glowing rail tracks
+      ctx.shadowColor = isSelected ? "#4ef2ff" : "#ffd166";
+      ctx.shadowBlur = isSelected ? 14 : 5;
+      ctx.lineWidth = isSelected ? 2.8 : 1.4;
+      ctx.strokeStyle = isSelected ? "rgba(78, 242, 255, 0.88)" : "rgba(255, 209, 102, 0.36)";
       ctx.beginPath();
       ctx.arc(cx, cy, outer, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(cx, cy, inner, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.shadowBlur = 0;
 
-      // Draw sector dividers on ring
+      // Draw sector dividers & geometric diamond accents on ring
       for (let s = 0; s < lvl.sectors; s++) {
         const a = sectorAngle(s + 0.5, lvl.sectors) + rotAngle;
         const p1 = polarToXY(cx, cy, inner, a);
         const p2 = polarToXY(cx, cy, outer, a);
-        ctx.strokeStyle = "rgba(130, 170, 255, 0.14)";
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = "rgba(255, 209, 102, 0.2)";
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.moveTo(p1.x, p1.y);
         ctx.lineTo(p2.x, p2.y);
         ctx.stroke();
+      }
+
+      // Gyroscope cardinal gimbal nodes on the ring
+      for (let g = 0; g < 4; g++) {
+        const ga = rotAngle + (g * Math.PI) / 2;
+        const gp = polarToXY(cx, cy, outer, ga);
+        ctx.fillStyle = isSelected ? "#4ef2ff" : "#ffd166";
+        ctx.beginPath();
+        ctx.arc(gp.x, gp.y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       // Draw ring elements
@@ -504,14 +573,29 @@
       ctx.restore();
     });
 
-    // Draw Core & Outer Frame
+    // Draw Core Kaleidoscope Mandala
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, coreR - 4, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(14, 20, 42, 0.95)";
+    ctx.fillStyle = "rgba(16, 12, 34, 0.94)";
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "rgba(255, 209, 102, 0.45)";
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = "rgba(255, 209, 102, 0.65)";
+    ctx.stroke();
+
+    // Inner kaleidoscope star geometry
+    const starPoints = lvl.sectors;
+    ctx.beginPath();
+    for (let i = 0; i < starPoints; i++) {
+      const a = sectorAngle(i, starPoints) + pulseTime * 0.15;
+      const r = i % 2 === 0 ? coreR - 14 : coreR * 0.42;
+      const pt = polarToXY(cx, cy, r, a);
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = "rgba(78, 242, 255, 0.28)";
+    ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.restore();
 
