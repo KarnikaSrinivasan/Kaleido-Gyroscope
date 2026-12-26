@@ -9,6 +9,7 @@
   const gemCountEl = document.getElementById("gemCount");
   const selectedRingLabel = document.getElementById("selectedRingLabel");
   const levelHintEl = document.getElementById("levelHint");
+  const warningBanner = document.getElementById("warningBanner");
   const winOverlay = document.getElementById("winOverlay");
   const winTitle = document.getElementById("winTitle");
   const winSubtitle = document.getElementById("winSubtitle");
@@ -240,6 +241,18 @@
   let pulseTime = 0;
   let selectedShard = null; // { ringIdx, localSector }
   let draggingShard = null; // { ringIdx, localSector, el, x, y, hoverRing, hoverLocalSector }
+  let draggingNode = null; // { targetIdx, node, x, y, hoverSector }
+  let warningTimer = null;
+
+  function showWarning(msg) {
+    warningBanner.textContent = `⚠ ${msg}`;
+    warningBanner.classList.remove("hidden");
+    playTone(180, 0.14, "sawtooth", 0.07);
+    if (warningTimer) clearTimeout(warningTimer);
+    warningTimer = setTimeout(() => {
+      warningBanner.classList.add("hidden");
+    }, 2400);
+  }
 
   function mod(n, m) {
     return ((n % m) + m) % m;
@@ -794,6 +807,7 @@
 
     // Draw Target Receptors (Charged Nodes with Color + Symbol)
     lvl.targets.forEach((t, idx) => {
+      if (draggingNode && draggingNode.targetIdx === idx) return;
       const a = sectorAngle(t.sector, lvl.sectors);
       const r = t.pos === "core" ? coreR - 22 : maxR + 22;
       const p = polarToXY(cx, cy, r, a);
@@ -824,6 +838,37 @@
       ctx.fillText(sym, 0, 1);
       ctx.restore();
     });
+
+    // Draw Dragging Node Ghost & Target Rail Slot
+    if (draggingNode) {
+      if (draggingNode.hoverSector !== null) {
+        const ha = sectorAngle(draggingNode.hoverSector, lvl.sectors);
+        const hp = polarToXY(cx, cy, coreR - 22, ha);
+        const conflict = checkNodePlacement(draggingNode.targetIdx, draggingNode.hoverSector);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 16, 0, Math.PI * 2);
+        ctx.strokeStyle = conflict ? "#ff4d6d" : "#38e59b";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const col = COLORS[draggingNode.node.color] || "#ffffff";
+      const sym = NODE_SYMBOLS[draggingNode.node.color] || "●";
+      ctx.save();
+      ctx.translate(draggingNode.x, draggingNode.y);
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.fillStyle = "#090714";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(sym, 0, 1);
+      ctx.restore();
+    }
 
     requestAnimationFrame(draw);
   }
@@ -929,12 +974,69 @@
     checkWinOrGameOver();
   }
 
+  function hitTestNode(mx, my) {
+    const lvl = LEVELS[currentLevelIdx];
+    const { cx, cy, coreR, maxR } = getRingRadii(lvl);
+    for (let i = 0; i < lvl.targets.length; i++) {
+      const t = lvl.targets[i];
+      const a = sectorAngle(t.sector, lvl.sectors);
+      const r = t.pos === "core" ? coreR - 22 : maxR + 22;
+      const p = polarToXY(cx, cy, r, a);
+      if (Math.hypot(mx - p.x, my - p.y) <= 16) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  function hitTestCoreRailSector(mx, my) {
+    const lvl = LEVELS[currentLevelIdx];
+    const { cx, cy, coreR } = getRingRadii(lvl);
+    const dist = Math.hypot(mx - cx, my - cy);
+    if (dist <= coreR + 8) {
+      const rawAngle = Math.atan2(my - cy, mx - cx) + Math.PI / 2;
+      const normAngle = mod(rawAngle, Math.PI * 2);
+      return mod(Math.round((normAngle / (Math.PI * 2)) * lvl.sectors), lvl.sectors);
+    }
+    return null;
+  }
+
+  function checkNodePlacement(targetIdx, destSector) {
+    const lvl = LEVELS[currentLevelIdx];
+    const movingNode = lvl.targets[targetIdx];
+    for (let i = 0; i < lvl.targets.length; i++) {
+      if (i === targetIdx) continue;
+      const other = lvl.targets[i];
+      if (other.sector === destSector) {
+        return "Collision: Another node already occupies that rail slot.";
+      }
+      if (other.color === movingNode.color && other.sector === destSector) {
+        return "Charge Conflict: Identically charged nodes cannot share this rail.";
+      }
+    }
+    return null;
+  }
+
   let pointerDownPos = null;
 
   canvas.addEventListener("mousedown", (e) => {
     if (gameState !== "gameplay") return;
     const { mx, my } = getCanvasCoords(e);
     pointerDownPos = { mx, my };
+
+    const nodeIdx = hitTestNode(mx, my);
+    if (nodeIdx !== null) {
+      const lvl = LEVELS[currentLevelIdx];
+      draggingNode = {
+        targetIdx: nodeIdx,
+        node: lvl.targets[nodeIdx],
+        x: mx,
+        y: my,
+        hoverSector: lvl.targets[nodeIdx].sector,
+      };
+      return;
+    }
+
     const hit = hitTestRingSector(mx, my);
     if (!hit) return;
 
@@ -954,8 +1056,14 @@
   });
 
   canvas.addEventListener("mousemove", (e) => {
-    if (!draggingShard) return;
     const { mx, my } = getCanvasCoords(e);
+    if (draggingNode) {
+      draggingNode.x = mx;
+      draggingNode.y = my;
+      draggingNode.hoverSector = hitTestCoreRailSector(mx, my);
+      return;
+    }
+    if (!draggingShard) return;
     draggingShard.x = mx;
     draggingShard.y = my;
     const hit = hitTestRingSector(mx, my);
@@ -971,10 +1079,29 @@
   canvas.addEventListener("mouseup", (e) => {
     if (gameState !== "gameplay") {
       draggingShard = null;
+      draggingNode = null;
       return;
     }
     const { mx, my } = getCanvasCoords(e);
     const movedDist = pointerDownPos ? Math.hypot(mx - pointerDownPos.mx, my - pointerDownPos.my) : 0;
+
+    if (draggingNode) {
+      const destSector = draggingNode.hoverSector;
+      if (movedDist > 8 && destSector !== null && destSector !== draggingNode.node.sector) {
+        const conflict = checkNodePlacement(draggingNode.targetIdx, destSector);
+        if (conflict) {
+          showWarning(conflict);
+        } else {
+          draggingNode.node.sector = destSector;
+          playTone(520, 0.07, "sine", 0.07);
+          recomputeRays();
+          updateHUD();
+          checkWinOrGameOver();
+        }
+      }
+      draggingNode = null;
+      return;
+    }
 
     if (draggingShard) {
       const hr = draggingShard.hoverRing;
@@ -983,17 +1110,20 @@
         movedDist > 10 &&
         hr !== null &&
         hs !== null &&
-        (hr !== draggingShard.ringIdx || hs !== draggingShard.localSector) &&
-        !ringStates[hr].elements[hs]
+        (hr !== draggingShard.ringIdx || hs !== draggingShard.localSector)
       ) {
-        delete ringStates[draggingShard.ringIdx].elements[draggingShard.localSector];
-        ringStates[hr].elements[hs] = draggingShard.el;
-        selectedShard = { ringIdx: hr, localSector: hs };
-        selectedRing = hr;
-        playTone(440, 0.07, "sine", 0.07);
-        recomputeRays();
-        updateHUD();
-        checkWinOrGameOver();
+        if (ringStates[hr].elements[hs]) {
+          showWarning("Collision: That ring slot already holds a symmetry shard.");
+        } else {
+          delete ringStates[draggingShard.ringIdx].elements[draggingShard.localSector];
+          ringStates[hr].elements[hs] = draggingShard.el;
+          selectedShard = { ringIdx: hr, localSector: hs };
+          selectedRing = hr;
+          playTone(440, 0.07, "sine", 0.07);
+          recomputeRays();
+          updateHUD();
+          checkWinOrGameOver();
+        }
       }
       draggingShard = null;
       return;
