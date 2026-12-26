@@ -15,6 +15,11 @@
   const selectedRingLabel = document.getElementById("selectedRingLabel");
   const levelHintEl = document.getElementById("levelHint");
   const warningBanner = document.getElementById("warningBanner");
+  const tutorialCoachmark = document.getElementById("tutorialCoachmark");
+  const coachStepLabel = document.getElementById("coachStepLabel");
+  const coachTitle = document.getElementById("coachTitle");
+  const coachBody = document.getElementById("coachBody");
+  const coachNextBtn = document.getElementById("coachNextBtn");
   const winOverlay = document.getElementById("winOverlay");
   const winTitle = document.getElementById("winTitle");
   const winSubtitle = document.getElementById("winSubtitle");
@@ -251,6 +256,58 @@
   let unlockedLevels = new Set([0]);
   let isTutorialMode = false;
   let tutorialTasks = { ringRotated: false, shardRotated: false };
+  let coachStepIdx = -1; // 0..5 during walkthrough, -1 when done
+
+  const COACH_STEPS = [
+    {
+      title: "Gyroscope Rings",
+      body: "These concentric rings hold optical shards. Click a ring or press A / D (← / →) to rotate it.",
+      hudEl: null,
+    },
+    {
+      title: "Central Shard",
+      body: "The central symmetry-shard gyroscope reflects your active ring's angle. Press Space / E to rotate selected shards.",
+      hudEl: null,
+    },
+    {
+      title: "Charged Nodes",
+      body: "Colored receptor nodes sit around the core. Guide matching-color light beams into them.",
+      hudEl: null,
+    },
+    {
+      title: "Stability Meter",
+      body: "Shows how balanced the tilting platforms are. Reach ≥ 75% stability to lock in resonance.",
+      hudEl: () => stabilityDisplayEl.closest(".stat"),
+    },
+    {
+      title: "Moves Counter",
+      body: "Tracks your rotations against the level's move limit.",
+      hudEl: () => moveCountEl.closest(".stat"),
+    },
+    {
+      title: "Gems Lit",
+      body: "Shows how many charged nodes are currently illuminated. Light them all to win!",
+      hudEl: () => gemCountEl.closest(".stat"),
+    },
+  ];
+
+  function updateCoachmark() {
+    document.querySelectorAll(".hud-highlight").forEach((el) => el.classList.remove("hud-highlight"));
+    if (!isTutorialMode || coachStepIdx < 0 || coachStepIdx >= COACH_STEPS.length) {
+      tutorialCoachmark.classList.add("hidden");
+      return;
+    }
+    const step = COACH_STEPS[coachStepIdx];
+    coachStepLabel.textContent = `${coachStepIdx + 1} / ${COACH_STEPS.length}`;
+    coachTitle.textContent = step.title;
+    coachBody.textContent = step.body;
+    coachNextBtn.textContent = coachStepIdx === COACH_STEPS.length - 1 ? "Start Tasks" : "Next";
+    if (step.hudEl) {
+      const targetEl = step.hudEl();
+      if (targetEl) targetEl.classList.add("hud-highlight");
+    }
+    tutorialCoachmark.classList.remove("hidden");
+  }
 
   const TUTORIAL_LEVEL = {
     name: "Interactive Tutorial",
@@ -325,6 +382,7 @@
     draggingShard = null;
     draggingNode = null;
     tutorialTasks = { ringRotated: false, shardRotated: false };
+    coachStepIdx = 0;
     joltTimerMs = 0;
     joltWarnActive = false;
     joltTiltOffset = 0;
@@ -336,10 +394,13 @@
     updateLevelButtons();
     recomputeRays();
     updateHUD();
+    updateCoachmark();
   }
 
   function loadLevel(idx) {
     isTutorialMode = false;
+    coachStepIdx = -1;
+    updateCoachmark();
     currentLevelIdx = idx;
     const lvl = LEVELS[idx];
     lvl.targets = enforceUniqueRailCharges(lvl);
@@ -1564,6 +1625,14 @@
   tutorialBtn.addEventListener("click", () => {
     loadTutorial();
     setState("gameplay");
+  });
+  coachNextBtn.addEventListener("click", () => {
+    if (coachStepIdx < COACH_STEPS.length - 1) {
+      coachStepIdx += 1;
+    } else {
+      coachStepIdx = -1;
+    }
+    updateCoachmark();
   });
   instructionsBtn.addEventListener("click", () => setState("instructions"));
   instructionsBackBtn.addEventListener("click", () => setState("menu"));

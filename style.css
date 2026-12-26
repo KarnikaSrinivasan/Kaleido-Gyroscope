@@ -260,6 +260,51 @@ body {
   display: none;
 }
 
+.coachmark {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 250px;
+  background: rgba(16, 12, 36, 0.96);
+  border: 1.5px solid var(--accent-cyan);
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.coachmark.hidden {
+  display: none;
+}
+
+.coachmark-step {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  letter-spacing: 0.06em;
+}
+
+.coachmark h3 {
+  font-size: 0.95rem;
+  color: var(--accent-cyan);
+}
+
+.coachmark p {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.hud-highlight {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 4px;
+  border-radius: 6px;
+  box-shadow: 0 0 12px rgba(78, 242, 255, 0.5);
+}
+
 .overlay {
   position: absolute;
   inset: 0;
