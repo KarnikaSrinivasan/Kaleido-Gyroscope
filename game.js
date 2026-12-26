@@ -243,6 +243,7 @@
   let ringStates = []; // { rotation: int, visualAngle: float, elements: {} }
   let completedLevels = new Set();
   let unlockedLevels = new Set([0]);
+  let tutorialProgress = { shardInteracted: false, ringRotated: false };
   let beams = []; // Computed ray segments for rendering
   let litTargets = new Set();
   let pulseTime = 0;
@@ -298,6 +299,7 @@
     selectedShard = null;
     draggingShard = null;
     draggingNode = null;
+    tutorialProgress = { shardInteracted: false, ringRotated: false };
     joltTimerMs = 0;
     joltWarnActive = false;
     joltNextDir = 1;
@@ -397,6 +399,13 @@
     moveCountEl.textContent = `${moves} / ${lvl.maxMoves}`;
     gemCountEl.textContent = `${litTargets.size} / ${lvl.targets.length}`;
     selectedRingLabel.textContent = `Ring ${selectedRing + 1}`;
+
+    if (currentLevelIdx === 0) {
+      const o1 = tutorialProgress.shardInteracted ? "✓" : "○";
+      const o2 = tutorialProgress.ringRotated ? "✓" : "○";
+      const o3 = litTargets.size === lvl.targets.length && stabilityPct >= 75 ? "✓" : "○";
+      levelHintEl.textContent = `Tutorial: [${o1}] Select/Move Shard (W/S or Drag; 1 node/rail) · [${o2}] Rotate Ring (A/D or Click) · [${o3}] Stabilize (≥75%)`;
+    }
   }
 
   function rotateRing(ringIdx, delta) {
@@ -405,6 +414,7 @@
     if (ringIdx < 0 || ringIdx >= lvl.rings.length) return;
     ringStates[ringIdx].rotation = mod(ringStates[ringIdx].rotation + delta, lvl.sectors);
     moves += 1;
+    if (currentLevelIdx === 0) tutorialProgress.ringRotated = true;
     playRotateSound(delta);
     recomputeRays();
     updateHUD();
@@ -414,7 +424,9 @@
   function checkWinOrGameOver() {
     const lvl = LEVELS[currentLevelIdx];
     const { stabilityPct } = computePlatformStability();
-    if (litTargets.size === lvl.targets.length && stabilityPct >= 75) {
+    const tutorialDone =
+      currentLevelIdx !== 0 || (tutorialProgress.shardInteracted && tutorialProgress.ringRotated);
+    if (litTargets.size === lvl.targets.length && stabilityPct >= 75 && tutorialDone) {
       completedLevels.add(currentLevelIdx);
       if (currentLevelIdx + 1 < LEVELS.length) {
         unlockedLevels.add(currentLevelIdx + 1);
@@ -1238,6 +1250,10 @@
     const el = ringStates[hit.ringIdx].elements[hit.localSector];
     if (el) {
       selectedShard = { ringIdx: hit.ringIdx, localSector: hit.localSector };
+      if (currentLevelIdx === 0) {
+        tutorialProgress.shardInteracted = true;
+        updateHUD();
+      }
       draggingShard = {
         ringIdx: hit.ringIdx,
         localSector: hit.localSector,
@@ -1358,6 +1374,7 @@
     const nextIdx = mod(curIdx + step, shards.length);
     selectedShard = shards[nextIdx];
     selectedRing = selectedShard.ringIdx;
+    if (currentLevelIdx === 0) tutorialProgress.shardInteracted = true;
     playTone(380, 0.05, "sine", 0.05);
     updateHUD();
   }
