@@ -273,8 +273,8 @@
       hudEl: null,
     },
     {
-      title: "Charged Nodes",
-      body: "Colored receptor nodes sit around the core. Guide matching-color light beams into them.",
+      title: "Charged Nodes & Rails",
+      body: "Red (▲), Blue (◆), Yellow (★), and Green (●) nodes sit on connected rails. Identical charges cannot share the same rail.",
       hudEl: null,
     },
     {
@@ -1431,10 +1431,10 @@
       if (i === targetIdx) continue;
       const other = lvl.targets[i];
       if (other.sector === destSector) {
-        return "Rail Conflict: Another node already occupies that rail slot.";
+        return "Rail Conflict: Slot occupied. Drag the node to an empty rail slot.";
       }
       if (other.color === movingNode.color && other.sector === destSector) {
-        return "Rail Conflict: Identically charged nodes cannot share this rail.";
+        return "Rail Conflict: Identical charges cannot share a rail. Move to a different rail.";
       }
     }
     return null;
