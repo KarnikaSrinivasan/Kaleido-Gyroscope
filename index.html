@@ -22,16 +22,27 @@
 
       <div class="hud-stats">
         <div class="stat">
+          <span class="stat-label">Level</span>
+          <span id="levelDisplay" class="stat-value">1 / 3</span>
+        </div>
+        <div class="stat">
           <span class="stat-label">Angle</span>
           <span id="angleDisplay" class="stat-value">0°</span>
         </div>
         <div class="stat">
           <span class="stat-label">Stability</span>
-          <span id="stabilityDisplay" class="stat-value">0%</span>
+          <div class="stability-meter-wrap">
+            <div class="stability-bar"><div id="stabilityFill" class="stability-fill"></div></div>
+            <span id="stabilityDisplay" class="stat-value">0%</span>
+          </div>
         </div>
         <div class="stat">
-          <span class="stat-label">Symmetry</span>
-          <span id="alignmentDisplay" class="stat-value">Aligned</span>
+          <span class="stat-label">Status</span>
+          <span id="alignmentDisplay" class="stat-value">Stable</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Charges</span>
+          <span id="nodeChargesDisplay" class="charge-pills"></span>
         </div>
         <div class="stat">
           <span class="stat-label">Moves</span>

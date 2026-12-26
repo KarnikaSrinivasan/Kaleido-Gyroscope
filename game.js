@@ -5,9 +5,12 @@
   const ctx = canvas.getContext("2d");
 
   const moveCountEl = document.getElementById("moveCount");
+  const levelDisplayEl = document.getElementById("levelDisplay");
   const angleDisplayEl = document.getElementById("angleDisplay");
   const stabilityDisplayEl = document.getElementById("stabilityDisplay");
+  const stabilityFillEl = document.getElementById("stabilityFill");
   const alignmentDisplayEl = document.getElementById("alignmentDisplay");
+  const nodeChargesDisplayEl = document.getElementById("nodeChargesDisplay");
   const gemCountEl = document.getElementById("gemCount");
   const selectedRingLabel = document.getElementById("selectedRingLabel");
   const levelHintEl = document.getElementById("levelHint");
@@ -337,21 +340,39 @@
   function updateHUD() {
     const lvl = LEVELS[currentLevelIdx];
     const deg = Math.round((ringStates[selectedRing].rotation * 360) / lvl.sectors);
-    const { stabilityPct } = computePlatformStability();
+    const { stabilityPct, platformTiltDeg } = computePlatformStability();
+    const stabilityColor = stabilityPct >= 75 ? "#38e59b" : stabilityPct >= 45 ? "#ffd166" : "#ff4d6d";
+
+    levelDisplayEl.textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
     angleDisplayEl.textContent = `${deg}°`;
     stabilityDisplayEl.textContent = `${stabilityPct}%`;
-    stabilityDisplayEl.style.color = stabilityPct >= 75 ? "#38e59b" : stabilityPct >= 45 ? "#ffd166" : "#ff4d6d";
+    stabilityDisplayEl.style.color = stabilityColor;
+    stabilityFillEl.style.width = `${stabilityPct}%`;
+    stabilityFillEl.style.backgroundColor = stabilityColor;
 
-    // Symmetry axis alignment status & direction
+    // Status message: Stable, Misaligned, or Platform Tilting
     const rot = ringStates[selectedRing].rotation;
-    if (rot === 0) {
-      alignmentDisplayEl.textContent = "Aligned ✓";
+    if (Math.abs(joltTiltOffset) > 1.5 || Math.abs(platformTiltDeg) > 10) {
+      alignmentDisplayEl.textContent = "Platform Tilting";
+      alignmentDisplayEl.style.color = "#ff4d6d";
+    } else if (rot === 0 && stabilityPct >= 75) {
+      alignmentDisplayEl.textContent = "Stable";
       alignmentDisplayEl.style.color = "#38e59b";
     } else {
-      const dirHint = rot <= lvl.sectors / 2 ? "⟲ Left" : "Right ⟳";
-      alignmentDisplayEl.textContent = `Off (${dirHint})`;
+      const dirHint = rot === 0 ? "" : rot <= lvl.sectors / 2 ? " ⟲" : " ⟳";
+      alignmentDisplayEl.textContent = `Misaligned${dirHint}`;
       alignmentDisplayEl.style.color = "#ffd166";
     }
+
+    // Node charges display
+    nodeChargesDisplayEl.innerHTML = lvl.targets
+      .map((t, idx) => {
+        const col = COLORS[t.color] || "#ffffff";
+        const sym = NODE_SYMBOLS[t.color] || "●";
+        const litClass = litTargets.has(idx) ? "lit" : "";
+        return `<span class="charge-pill ${litClass}" style="color:${col}">${sym}</span>`;
+      })
+      .join("");
 
     moveCountEl.textContent = `${moves} / ${lvl.maxMoves}`;
     gemCountEl.textContent = `${litTargets.size} / ${lvl.targets.length}`;
@@ -1158,10 +1179,10 @@
       if (i === targetIdx) continue;
       const other = lvl.targets[i];
       if (other.sector === destSector) {
-        return "Collision: Another node already occupies that rail slot.";
+        return "Rail Conflict: Another node already occupies that rail slot.";
       }
       if (other.color === movingNode.color && other.sector === destSector) {
-        return "Charge Conflict: Identically charged nodes cannot share this rail.";
+        return "Rail Conflict: Identically charged nodes cannot share this rail.";
       }
     }
     return null;

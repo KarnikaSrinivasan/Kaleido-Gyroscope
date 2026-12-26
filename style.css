@@ -132,9 +132,50 @@ body {
 }
 
 .stat-value {
-  font-size: 1rem;
+  font-size: 0.92rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.stability-meter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stability-bar {
+  width: 48px;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.stability-fill {
+  height: 100%;
+  width: 0%;
+  background: #38e59b;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.charge-pills {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.charge-pill {
+  font-size: 0.78rem;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  opacity: 0.45;
+}
+
+.charge-pill.lit {
+  opacity: 1;
+  box-shadow: 0 0 8px currentColor;
 }
 
 .icon-btn,
