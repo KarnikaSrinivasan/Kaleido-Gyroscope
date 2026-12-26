@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
 
   const moveCountEl = document.getElementById("moveCount");
+  const angleDisplayEl = document.getElementById("angleDisplay");
   const gemCountEl = document.getElementById("gemCount");
   const selectedRingLabel = document.getElementById("selectedRingLabel");
   const levelHintEl = document.getElementById("levelHint");
@@ -256,6 +257,8 @@
 
   function updateHUD() {
     const lvl = LEVELS[currentLevelIdx];
+    const deg = Math.round((ringStates[selectedRing].rotation * 360) / lvl.sectors);
+    angleDisplayEl.textContent = `${deg}°`;
     moveCountEl.textContent = `${moves} / ${lvl.maxMoves}`;
     gemCountEl.textContent = `${litTargets.size} / ${lvl.targets.length}`;
     selectedRingLabel.textContent = `Ring ${selectedRing + 1}`;
@@ -596,7 +599,9 @@
       ctx.restore();
     });
 
-    // Draw Core Kaleidoscope Mandala
+    // Draw Core Symmetry-Shard Gyroscope
+    const activeGyroAngle = ringStates[selectedRing].visualAngle;
+    const activeDeg = Math.round(mod((activeGyroAngle * 180) / Math.PI, 360));
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, coreR - 4, 0, Math.PI * 2);
@@ -606,20 +611,61 @@
     ctx.strokeStyle = "rgba(255, 209, 102, 0.65)";
     ctx.stroke();
 
-    // Inner kaleidoscope star geometry
-    const starPoints = lvl.sectors;
-    ctx.beginPath();
-    for (let i = 0; i < starPoints; i++) {
-      const a = sectorAngle(i, starPoints) + pulseTime * 0.15;
-      const r = i % 2 === 0 ? coreR - 14 : coreR * 0.42;
-      const pt = polarToXY(cx, cy, r, a);
-      if (i === 0) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
+    // Central rotating symmetry-shard gyroscope blades
+    const shardCount = lvl.sectors;
+    const shardColors = ["#4ef2ff", "#ff5ce1", "#ffd166"];
+    for (let i = 0; i < shardCount; i++) {
+      const sa = sectorAngle(i, shardCount) + activeGyroAngle;
+      const tip = polarToXY(cx, cy, coreR - 14, sa);
+      const left = polarToXY(cx, cy, 18, sa - 0.22);
+      const right = polarToXY(cx, cy, 18, sa + 0.22);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(left.x, left.y);
+      ctx.lineTo(tip.x, tip.y);
+      ctx.lineTo(right.x, right.y);
+      ctx.closePath();
+      ctx.fillStyle = shardColors[i % shardColors.length];
+      ctx.globalAlpha = 0.24;
+      ctx.fill();
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = shardColors[i % shardColors.length];
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     }
-    ctx.closePath();
-    ctx.strokeStyle = "rgba(78, 242, 255, 0.28)";
-    ctx.lineWidth = 1.2;
+    ctx.globalAlpha = 1;
+
+    // Hub degree readout
+    ctx.fillStyle = "rgba(12, 10, 26, 0.9)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffd166";
+    ctx.lineWidth = 1.5;
     ctx.stroke();
+    ctx.fillStyle = "#eef3ff";
+    ctx.font = "bold 11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${activeDeg}°`, cx, cy);
+    ctx.restore();
+
+    // Visible Colored Node Rails (connecting outer emitters & core nodes)
+    ctx.save();
+    lvl.targets.forEach((t) => {
+      const a = sectorAngle(t.sector, lvl.sectors);
+      const pNode = polarToXY(cx, cy, t.pos === "core" ? coreR - 22 : maxR + 22, a);
+      const pRim = polarToXY(cx, cy, t.pos === "core" ? radii[0].inner : radii[lvl.rings.length - 1].outer, a);
+      ctx.strokeStyle = COLORS[t.color] || "#ffffff";
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pNode.x, pNode.y);
+      ctx.lineTo(pRim.x, pRim.y);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
     ctx.restore();
 
     // Draw Light Beams (additive glow)
