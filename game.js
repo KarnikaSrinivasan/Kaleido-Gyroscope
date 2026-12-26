@@ -254,6 +254,7 @@
 
   // External Jolt State
   let joltTimerMs = 0;
+  let nextJoltIntervalMs = 9000;
   let joltWarnActive = false;
   let joltNextDir = 1; // 1 = right, -1 = left
   let joltTiltOffset = 0;
@@ -301,6 +302,7 @@
     draggingNode = null;
     tutorialProgress = { shardInteracted: false, ringRotated: false };
     joltTimerMs = 0;
+    nextJoltIntervalMs = lvl.joltConfig ? lvl.joltConfig.intervalMs : 9000;
     joltWarnActive = false;
     joltNextDir = 1;
     joltTiltOffset = 0;
@@ -613,18 +615,19 @@
     pulseTime = timestamp * 0.003;
     const lvl = LEVELS[currentLevelIdx];
 
-    // Update External Jolts during gameplay
+    // Update External Jolts during gameplay (unpredictable but fair with pre-jolt warning)
     if (gameState === "gameplay" && lvl.joltConfig) {
       const jc = lvl.joltConfig;
       joltTimerMs += dt;
-      if (!joltWarnActive && joltTimerMs >= jc.intervalMs - jc.warnMs) {
+      if (!joltWarnActive && joltTimerMs >= nextJoltIntervalMs - jc.warnMs) {
         joltWarnActive = true;
         joltNextDir = Math.random() < 0.5 ? -1 : 1;
         showWarning(`External Jolt Incoming (${joltNextDir < 0 ? "◀ Left" : "Right ▶"})!`);
       }
-      if (joltTimerMs >= jc.intervalMs) {
+      if (joltTimerMs >= nextJoltIntervalMs) {
         joltTimerMs = 0;
         joltWarnActive = false;
+        nextJoltIntervalMs = jc.intervalMs + Math.round((Math.random() - 0.5) * 1800);
         joltTiltOffset = joltNextDir * jc.strength;
         playTone(110, 0.18, "triangle", 0.1);
       }
